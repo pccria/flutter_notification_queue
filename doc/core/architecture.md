@@ -162,15 +162,22 @@ stateDiagram-v2
     dismiss flight and cross-queue relocation.
 
 - **Gesture Plugins**:
-  - Modular gesture behaviors attached to notification cards.
-  - `DismissPlugin`: Vector-based egress detection, dynamic card tilt, and
-    reveal underlay rendering.
-  - `ReorderPlugin`: In-queue position swapping with live visual slot shifts.
-  - `RelocatePlugin`: Cross-queue dragging with target slot insertion feedback.
+  - Modular gesture behaviors attached to notification cards (hidden from public
+    exports).
+  - `DismissGesturePlugin`: Vector-based egress detection, dynamic card tilt,
+    and reveal underlay rendering.
+  - `SpatialMovementGesturePlugin`: Unified internal plugin powering
+    `Reorder`, `Relocate`, and `ReorderAndRelocate` with live visual slot
+    shifts and cross-queue drop previews.
 
-- **`DropTargetRegistry`**:
-  - Central spatial directory mapping screen coordinates to queue slots.
-  - Provides sub-pixel hit testing for cross-queue insertion and feedback.
+- **`DropTargetRegistry` & Spatial Zones (`zones/`)**:
+  - `DropTargetRegistry` maps live screen coordinates to `PositionDropZone`
+    and `SlotDropZone` targets for sub-pixel hit testing.
+  - **Dormant `EdgeDropZone` (`zones/edges.dart`)**: `LeftEdgeDropZone`,
+    `RightEdgeDropZone`, `TopEdgeDropZone`, and `BottomEdgeDropZone` currently
+    have no active `lib/` runtime callers following the `v0.8.0-dev` removal of
+    `DismissZone` and edge-drag intents, and are retained as tested dormant
+    geometry primitives (`test/interaction/zone_unit_test.dart`).
 
 - **`EgressFlightOverlay`**:
   - Detaches committed dismiss cards into a global overlay portal.

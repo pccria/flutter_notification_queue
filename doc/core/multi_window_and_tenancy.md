@@ -147,10 +147,10 @@ Attempting to implement 1:N multi-view coordination in the current v0.7.x
 release would be an architectural anti-pattern:
 
 ### 4.1. Avoid Building on Code Scheduled for Replacement
-In v0.8.x, FNQ will unify the spatial movement plugins (`Reorder`, `Relocate`,
-`ReorderAndRelocate`) into a single engine, rationalize `Pin` and `Snooze` into
-dedicated card actions, and purge ~1,200 lines of legacy `DismissZone` dead
-code. 
+In v0.8.x, FNQ decomposes `QueueCoordinator` and `NotificationWidget`,
+consolidates its spatial gesture plugins (`Reorder`, `Relocate`,
+`ReorderAndRelocate`) into a single internal engine, rationalizes card actions,
+and purges legacy `DismissZone` and edge-drag dead code. 
 
 Adapting three separate movement plugins and dead screen-edge zone code to
 multi-view in v0.7.x—only to tear them down and rewrite them in v0.8.x—would be

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -15,6 +15,7 @@ import '../notification_channel/notification_channel.dart';
 import '../notification_queue/notification_queue.dart';
 import '../types/type_defs.dart';
 import '../utils/utils.dart';
+import 'interaction/widgets/widgets.dart';
 import 'theme/theme.dart';
 
 export 'interaction/drag_gesture_context.dart';
@@ -28,6 +29,10 @@ export 'theme/theme.dart';
 
 part 'app_notification.dart';
 part 'notification_action.dart';
+part 'notification_card_actions.dart';
+part 'notification_card_header.dart';
+part 'notification_progress_bar.dart';
+part 'notification_swipe_dismissible.dart';
 
 /// A widget representing an individual notification card in a queue.
 ///
@@ -231,10 +236,8 @@ class NotificationWidget extends StatefulWidget
   /// Notification message Text
   final String message;
 
-  /// Optional [NotificationAction] provides notification with
-  /// an action callback
-  ///
-  /// A [NotificationAction] can be created via [NotificationAction.button].
+  /// Optional [NotificationAction] provides notification with an action
+  /// callback.
   final NotificationAction? action;
 
   /// Per-notification override for the tap behavior.
@@ -571,6 +574,7 @@ class NotificationWidgetState extends State<NotificationWidget>
   ///
   /// An expanded notification will not be dismissed using [dismissTimer].
   final ValueNotifier<bool> isExpanded = ValueNotifier(false);
+  final ValueNotifier<double> _showCloseButton = ValueNotifier(0.0);
 
   AnimationController? _dismissProgressController;
   final Set<TimerPauseReason> _pauseReasons = <TimerPauseReason>{};
@@ -851,6 +855,7 @@ class NotificationWidgetState extends State<NotificationWidget>
     ditchDismissTimer();
     animationController.dispose();
     isExpanded.dispose();
+    _showCloseButton.dispose();
     _logger.debugBuffer
       ?..writeln('Disposed')
       ..sink();
@@ -1027,8 +1032,7 @@ class NotificationWidgetState extends State<NotificationWidget>
         (event.logicalKey == LogicalKeyboardKey.enter ||
             event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
       if (widget.action != null) {
-        widget.action!.onPressed();
-        dismiss(reason: DismissReason.userTap);
+        _handleAction(widget.action!);
         return KeyEventResult.handled;
       }
 
@@ -1360,10 +1364,7 @@ class NotificationWidgetState extends State<NotificationWidget>
         ),
         if (widget.action != null && widget.action!.label != null)
           PopupMenuItem<void>(
-            onTap: () {
-              widget.action!.onPressed();
-              dismiss(reason: DismissReason.userTap);
-            },
+            onTap: () => _handleAction(widget.action!),
             child: Row(
               children: [
                 const Icon(Icons.touch_app_rounded, size: 18),
@@ -1429,7 +1430,7 @@ class NotificationWidgetState extends State<NotificationWidget>
         },
         if (widget.action != null && widget.action!.label != null)
           CustomSemanticsAction(label: widget.action!.label!): () {
-            widget.action!.onPressed();
+            _handleAction(widget.action!);
           },
       },
       child: Focus(
@@ -1575,17 +1576,17 @@ class NotificationWidgetState extends State<NotificationWidget>
                           child: Column(
                             spacing: 4,
                             children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                spacing: 4,
-                                children: [
-                                  Expanded(
-                                    child: _getHeaderArea(
-                                      isExpanded: isExpanded,
-                                    ),
-                                  ),
-                                  _getCloseButton(isExpanded: isExpanded),
-                                ],
+                              NotificationCardHeader(
+                                title: widget.title,
+                                isExpanded: isExpanded,
+                                verticalDirection:
+                                    widget.queue.verticalDirection,
+                                foregroundColor: theme.foregroundColor,
+                                onToggleExpanded: _toggleExpanded,
+                                onDismiss: dismiss,
+                                closeButtonOpacity: _showCloseButton,
+                                titleTextStyle: theme.titleTextStyle,
+                                hasTitle: hasTitle,
                               ),
                               Padding(
                                 padding: const EdgeInsetsGeometry.symmetric(
@@ -1620,8 +1621,18 @@ class NotificationWidgetState extends State<NotificationWidget>
                                   ],
                                 ),
                               ),
-                              _getActionButton(),
-                              _timerIndicator(isExpanded: isExpanded),
+                              NotificationCardActions(
+                                action: widget.action,
+                                foregroundColor: theme.foregroundColor,
+                                onAction: _handleAction,
+                                actionTextStyle: theme.actionTextStyle,
+                              ),
+                              NotificationProgressBar(
+                                animation: _dismissProgressController,
+                                foregroundColor: theme.foregroundColor,
+                                backgroundColor: theme.backgroundColor,
+                                isExpanded: isExpanded,
+                              ),
                             ],
                           ),
                         ),
@@ -1653,160 +1664,10 @@ class NotificationWidgetState extends State<NotificationWidget>
         ),
       );
 
-  Widget _getTitle({required final bool isExpanded}) => hasTitle
-      ? Directionality(
-          textDirection: Utils.estimateDirectionOfText(widget.title ?? ''),
-          child: Text(
-            widget.title ?? '',
-            style: theme.titleTextStyle ??
-                theme.themeData.textTheme.titleMedium?.copyWith(
-                  color: theme.foregroundColor,
-                  fontWeight: FontWeight.bold,
-                ),
-            maxLines: isExpanded ? 5 : null,
-            overflow: TextOverflow.ellipsis,
-          ),
-        )
-      : const SizedBox.shrink();
-
-  Widget _getActionButton() => hasButtonAction
-      ? Container(
-          alignment: AlignmentDirectional.centerEnd,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: TextButton(
-            focusNode: widget.action!.focusNode,
-            style: ButtonStyle(
-              padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-              visualDensity: VisualDensity.compact,
-              shape: WidgetStatePropertyAll(
-                RoundedRectangleBorder(
-                  borderRadius: BorderRadiusGeometry.circular(4),
-                ),
-              ),
-            ),
-            child: Text(
-              widget.action!.label!,
-              style: theme.actionTextStyle ??
-                  theme.themeData.textTheme.labelMedium
-                      ?.copyWith(color: theme.foregroundColor),
-            ),
-            onPressed: () {
-              widget.action!.onPressed();
-              dismiss();
-            },
-          ),
-        )
-      : const SizedBox.shrink();
-
-  Widget _timerIndicator({required final bool isExpanded}) =>
-      _dismissProgressController != null && !isExpanded
-          ? AnimatedBuilder(
-              animation: _dismissProgressController!,
-              builder: (final context, final child) => Padding(
-                padding: const EdgeInsetsGeometry.only(
-                  right: 4,
-                  left: 4,
-                ),
-                child: LinearProgressIndicator(
-                  minHeight: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    theme.foregroundColor.withValues(alpha: 0.5),
-                  ),
-                  backgroundColor: theme.backgroundColor,
-                  value: _dismissProgressController!.value,
-                ),
-              ),
-            )
-          : const SizedBox.shrink();
-
-  Widget _getHeaderArea({required final bool isExpanded}) => MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: _toggleExpanded,
-          child: LayoutBuilder(
-            builder: (final context, final constraints) {
-              final maxW = constraints.maxWidth;
-              if (maxW < 16) {
-                return const SizedBox.shrink();
-              }
-              final buttonSize = maxW < 36.0 ? maxW : 36.0;
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    width: buttonSize,
-                    height: 36,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: _getExpandButton(isExpanded: isExpanded),
-                    ),
-                  ),
-                  if (hasTitle && maxW >= 56) ...[
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: _getTitle(isExpanded: isExpanded),
-                    ),
-                  ] else ...[
-                    const Spacer(),
-                  ],
-                ],
-              );
-            },
-          ),
-        ),
-      );
-
-  Widget _getExpandButton({required final bool isExpanded}) {
-    final isBottom = widget.queue.verticalDirection == VerticalDirection.up;
-    final expandMoreIcon = isBottom ? Icons.expand_less : Icons.expand_more;
-    final expandLessIcon = isBottom ? Icons.expand_more : Icons.expand_less;
-    return SizedBox.square(
-      dimension: 36,
-      child: Center(
-        child: IconButton(
-          alignment: AlignmentGeometry.center,
-          padding: EdgeInsets.zero,
-          icon: Icon(
-            isExpanded ? expandLessIcon : expandMoreIcon,
-            color: theme.foregroundColor,
-          ),
-          visualDensity: VisualDensity.compact,
-          onPressed: _toggleExpanded,
-        ),
-      ),
-    );
+  void _handleAction(final NotificationAction action) {
+    action.onPressed();
+    dismiss(reason: DismissReason.userTap);
   }
-
-  final _showCloseButton = ValueNotifier(0.0);
-
-  Widget _getCloseButton({required final bool isExpanded}) => SizedBox.square(
-        dimension: 36,
-        child: ValueListenableBuilder(
-          valueListenable: _showCloseButton,
-          builder: (final context, final opacity, final child) => ExcludeFocus(
-            excluding: opacity == 0.0,
-            child: IgnorePointer(
-              ignoring: opacity == 0.0,
-              child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 400),
-                curve: Curves.easeOutCubic,
-                opacity: opacity,
-                child: IconButton(
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  onPressed: dismiss,
-                  iconSize: 18,
-                  icon: Icon(
-                    Icons.close,
-                    color: theme.foregroundColor,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
 }
 
 /// Scope widget controlling whether dismiss timers are allowed to run for

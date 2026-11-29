@@ -42,5 +42,6 @@ part 'notification_id_generator.dart';
 part 'notification_scope.dart';
 part 'queue_a11y_announcer.dart';
 part 'queue_coordinator.dart';
+part 'queue_relocation_engine.dart';
 part 'queue_stasis_manager.dart';
 part 'web_context_menu_controller.dart';

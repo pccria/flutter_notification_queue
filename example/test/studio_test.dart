@@ -50,19 +50,20 @@ void main() {
       final queue = setup.toNotificationQueue(QueuePosition.topLeft);
       expect(queue.maxWidth, equals(250.0));
     });
-    test('toNotificationQueue builds Snooze and Pin behaviors correctly', () {
-      const snoozeSetup = QueueSetup(
-        dragBehaviorType: Snooze,
-        dragSnoozeSeconds: 8,
-        longPressBehaviorType: Pin,
+    test('toNotificationQueue builds Reorder and Relocate behaviors correctly',
+        () {
+      const setup = QueueSetup(
+        dragBehaviorType: Reorder,
+        longPressBehaviorType: Relocate,
+        relocateTargets: {QueuePosition.bottomRight},
       );
-      final queue = snoozeSetup.toNotificationQueue(QueuePosition.topLeft);
-      expect(queue.dragBehavior, isA<Snooze>());
+      final queue = setup.toNotificationQueue(QueuePosition.topLeft);
+      expect(queue.dragBehavior, isA<Reorder>());
+      expect(queue.longPressDragBehavior, isA<Relocate>());
       expect(
-        (queue.dragBehavior as Snooze).duration,
-        equals(const Duration(seconds: 8)),
+        (queue.longPressDragBehavior as Relocate).positions,
+        contains(QueuePosition.bottomRight),
       );
-      expect(queue.longPressDragBehavior, isA<Pin>());
     });
 
     test('toNotificationQueue maps groupingBehavior and GroupCountType', () {
@@ -111,10 +112,9 @@ void main() {
       expect(codeSnippet, contains('maxWidth: 280.0,'));
     });
 
-    test('generateCode emits Snooze, Priority, and permanent snippets', () {
+    test('generateCode emits Reorder, Priority, and permanent snippets', () {
       const queueSetup = QueueSetup(
-        dragBehaviorType: Snooze,
-        dragSnoozeSeconds: 10,
+        dragBehaviorType: Reorder,
       );
       const studioSetup = StudioSetup(
         queues: {
@@ -128,8 +128,8 @@ void main() {
         },
       );
       const draft = NotificationDraft(
-        title: 'Snooze Draft',
-        message: 'Testing Snooze',
+        title: 'Reorder Draft',
+        message: 'Testing Reorder',
         channelName: 'billing',
         priority: NotificationPriority.critical,
         permanent: true,
@@ -143,7 +143,7 @@ void main() {
 
       expect(
         codeSnippet,
-        contains('const Snooze(duration: Duration(seconds: 10))'),
+        contains('const Reorder()'),
       );
       expect(codeSnippet, contains('priority: NotificationPriority.critical,'));
       expect(codeSnippet, contains('permanent: true,'));

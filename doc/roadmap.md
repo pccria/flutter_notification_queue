@@ -5,7 +5,7 @@
 > **Strategic Focus**: Coordinator & Widget Decomposition, Gesture  
 > Unification, and Dead Code Purge.  
 > **Baseline Quality**: `flutter analyze --fatal-warnings` — 0 issues |  
-> `flutter test` — 425/425 passing | `example test` — 63/63 passing.
+> `flutter test` — 444/444 passing | `example test` — 78/78 passing.
 
 ---
 
@@ -62,7 +62,7 @@ graph LR
 | **v0.5.0–v0.5.2** | **Stability & Grouping** | ✅ Completed | Snooze timer cleanup, error chaining, single source-of-truth pinning, `GroupCountBehavior`, peek card timer stasis. |
 | **v0.6.0–v0.6.1** | **Monolith & Platform** | ✅ Completed | 26-part monolith decomposition, WCAG 2.1 AA accessibility, desktop context menu engine, `NotificationThemeData`. |
 | **v0.7.0–v0.7.2** | **Egress, Stasis, Multi-Tenancy & Telemetry** | ✅ Completed | Card-centric egress (`DismissEgress`), flight portal (`EgressFlightOverlay`), token invariant engine (`TimerPauseReason`), queue stasis, `QueuePaused`/`QueueResumed` telemetry, cross-queue slot relocation, Studio split-viewport multi-tenancy validation, atomic `clearBacklog`, `QueueStasisManager` & `QueueA11yAnnouncer` delegates, `logd` ^0.10.6. |
-| **v0.8.0** | **Decomposition & Gesture Purge** | 🟡 Active | Decompose `QueueCoordinator` and `NotificationWidget` into delegates/components, unify spatial movement (`Reorder`/`Relocate` $\to$ 1 engine), card action framework, `DismissZone` dead code purge (~1,200 LOC). |
+| **v0.8.0** | **Decomposition & Gesture Purge** | 🟡 Active | Decompose `QueueCoordinator` and `NotificationWidget` into internal delegates/components, unify internal spatial plugin (`Reorder`/`Relocate` $\to$ 1 plugin), purge legacy drag `Pin`/`Snooze` & `DismissZone` dead code (~2,100 LOC), and design sealed `NotificationAction` model. |
 | **v0.9.x+** | **Native Multi-Window & Multi-View** | 🟣 Exploratory | 1:N multi-view coordination inside `NotificationController`, active-window routing, multi-display DPI invariance, 120Hz stress profiling. |
 | **v1.0.0** | **Eventual Stability Horizon** | 🎯 Target | Long-term API freeze and enterprise production guarantee, declared only after infrastructure is proven in real-world apps. |
 
@@ -164,15 +164,15 @@ Complexity Tiers:
 
 | ID | Task Description | Priority | Complexity | Status | Target Files |
 |---|---|---|---|---|---|
-| **R-01** | Remove deprecated `enum DismissZone` and `Dismiss.zones` constructor parameter | 🔴 P0 | 🟢 Low | 📅 Planned | `lib/src/behaviors/drag_behavior.dart` |
-| **R-02** | Delete legacy screen-edge target machinery (`DismissalTargets` ~916 LOC, `DismissFeedbackOverlay`) | 🟡 P1 | 🟡 Medium | 📅 Planned | `lib/src/notification/interaction/overlays/` |
-| **R-03** | Convert `DismissGesturePlugin` to pure egress without legacy zone bridges | 🟡 P1 | 🟢 Low | 📅 Planned | `lib/src/notification/interaction/plugins/dismiss.dart` |
-| **R-04** | Unified Spatial Movement: consolidate `Reorder`, `Relocate`, and `ReorderAndRelocate` into one engine | 🔴 P0 | 🔴 High | 📅 Planned | `lib/src/behaviors/drag_behavior.dart`, `plugins/` |
-| **R-05** | Rationalized Card Actions: decouple `Pin` and `Snooze` from full-card drag behaviors into card action model | 🟡 P1 | 🟡 Medium | 📅 Planned | `lib/src/behaviors/drag_intents.dart`, `plugins/` |
-| **R-06** | Align Studio configurator, code generator, and docs with rationalized interaction vocabulary | 🟢 P2 | 🟢 Low | 📅 Planned | `example/`, `doc/` |
-| **R-07** | Decompose `QueueCoordinator` into delegates (`QueueRelocationEngine`, `QueueStasisManager`, `QueueA11yAnnouncer`) | 🔴 P0 | 🔴 High | 🟡 In Progress | `lib/src/core/queue_coordinator.dart`, `lib/src/core/delegates/` |
-| **R-08** | Decompose `NotificationWidget` into subcomponents (`NotificationProgressBar`, `NotificationSwipeDismissible`) | 🟡 P1 | 🟡 Medium | 📅 Planned | `lib/src/notification/` |
-| **R-09** | Strongly-typed channel identifiers and tokens replacing loose strings | 🟢 P2 | 🟢 Low | 📅 Planned | `lib/src/channel/` |
+| **R-01** | Remove deprecated `enum DismissZone` and `Dismiss.zones` constructor parameter | 🔴 P0 | 🟢 Low | ✅ Completed | `lib/src/behaviors/drag_behavior.dart`, `lib/src/enums/` |
+| **R-02** | Delete legacy screen-edge target machinery (`DismissalTargets` ~916 LOC, `DismissFeedbackOverlay`) | 🟡 P1 | 🟡 Medium | ✅ Completed | `lib/src/notification/interaction/overlays/`, `widgets/` |
+| **R-03** | Convert `DismissGesturePlugin` to pure egress without legacy zone bridges | 🟡 P1 | 🟢 Low | ✅ Completed | `lib/src/notification/interaction/plugins/dismiss.dart` |
+| **R-04** | Unified Spatial Movement: consolidate `Reorder`, `Relocate`, and `ReorderAndRelocate` into one internal plugin | 🔴 P0 | 🔴 High | ✅ Completed | `lib/src/notification/interaction/plugins/` |
+| **R-05** | Rationalized Card Actions: purge drag `Pin`/`Snooze`/`CustomAction` (`IntentTargets`) & design sealed `NotificationAction` domain model | 🟡 P1 | 🟡 Medium | 🟡 In Progress | `lib/src/notification/notification_action.dart` |
+| **R-06** | Align Studio configurator, code generator, and docs with clean interaction baseline | 🟢 P2 | 🟢 Low | ✅ Completed | `example/`, `doc/` |
+| **R-07** | Decompose `QueueCoordinator` into delegates (`QueueRelocationEngine`, `QueueStasisManager`, `QueueA11yAnnouncer`) | 🔴 P0 | 🔴 High | ✅ Completed | `lib/src/core/queue_coordinator.dart`, `queue_relocation_engine.dart` |
+| **R-08** | Decompose `NotificationWidget` into internal subcomponents (`NotificationProgressBar`, `NotificationSwipeDismissible`, etc.) | 🟡 P1 | 🟡 Medium | ✅ Completed | `lib/src/notification/` |
+| **R-09** | Strongly-typed channel identifiers and tokens replacing loose strings | 🟢 P2 | 🟢 Low | ⛔ Dropped | *(Unique `String` channel names retained)* |
 
 ---
 
@@ -253,6 +253,10 @@ Complexity Tiers:
 
 | Release | Date | Highlights | Key Files Modified |
 |---|---|---|---|
+| **v0.8.0-dev** | 2026-11-30 | **Architecture Decomposition & Legacy Gesture Purge**: Purged legacy `DismissZone` & `DismissalTargets`, legacy drag intents (`Pin`/`Snooze`/`CustomAction` & `IntentTargets`), unified spatial plugins into `SpatialMovementGesturePlugin` without public API churn, decomposed `QueueCoordinator` (`QueueRelocationEngine`) and `NotificationWidget` (`NotificationProgressBar`, `NotificationCardHeader`, `NotificationCardActions`, `NotificationSwipeDismissible`). | `lib/src/`, `test/`, `example/` |
+| **v0.7.2** | 2026-11-21 | **Core Telemetry & HUD Overlay**: Emitted `QueuePaused`/`QueueResumed` telemetry events; pass-through Studio HUD overlay; LiveCardPreview swipe sandbox; Chronological Event Timeline Rail. | `lib/src/core/`, `example/lib/studio/` |
+| **v0.7.1** | 2026-11-17 | **Coordinator Delegates (Phase 1)**: Extracted `QueueStasisManager` and `QueueA11yAnnouncer` delegates; upgraded `logd` constraint to `^0.10.6`. | `lib/src/core/queue_stasis_manager.dart`, `queue_a11y_announcer.dart` |
+| **v0.7.0** | 2026-11-16 | **Egress, Stasis & Multi-Tenancy**: Pure `DismissEgress` hierarchy, in-slot reveal underlay, inertial exit flight portal, cross-queue slot relocation engine, Studio multi-tenant split-viewport stage. | `lib/src/notification/`, `lib/src/core/`, `example/` |
 | **v0.6.1** | 2026-11-10 | **Platform Hardening & Semantic A11y**: Added `NotificationA11yOptions`, desktop right-click context menu engine, keyboard shortcut modifier isolation (`Ctrl`, `Cmd`, `Alt`, `Shift`), post-drag card `unfocus()`. | `lib/src/notification/`, `lib/src/core/notification_overlay.dart`, `specs/accessibility.md` |
 | **v0.6.0** | 2026-11-08 | **Monolith Decomposition**: Decomposed 26-part `notification.dart` monolith into distinct sub-libraries (`theme/`, `interaction/`, `widgets/`), extracted `CoordinatorResolver` mixin, sealed `NotificationEvent` enhancements. | `lib/src/notification/`, `lib/src/core/` |
 | **v0.5.2** | 2026-11-05 | **Grouping UX & Performance Polish**: Introduced `GroupCountBehavior` hierarchy (`HiddenCount`, `TotalCount`, `NoCount`, `CustomCount`); peek card timer stasis & drag auto-dismiss suspension; expanded bundle timer pause; atomic bundle dismiss & backlog purging; `CurvedAnimation` leak fixes; duplicate GlobalKey collision hardening; coordinator tracking cleanup; reorder 120Hz smooth memoized snapshots. | `lib/src/notification_queue/`, `lib/src/core/queue_coordinator.dart`, `example/` |

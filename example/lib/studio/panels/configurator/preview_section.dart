@@ -156,7 +156,11 @@ class PreviewSection extends StatelessWidget {
           label: 'ACTION TYPE',
           value: draft.actionStyle,
           items: NotificationActionStyle.values,
-          itemLabel: (final e) => e.name.toUpperCase(),
+          itemLabel: (final e) => switch (e) {
+            NotificationActionStyle.none => 'NONE',
+            NotificationActionStyle.button => 'BUTTON',
+            NotificationActionStyle.onTap => 'ON TAP (CARD)',
+          },
           onChanged: (final v) => context
               .read<NotificationBloc>()
               .add(UpdateNotificationActionStyle(v!)),

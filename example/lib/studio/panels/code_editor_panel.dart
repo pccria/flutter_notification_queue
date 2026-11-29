@@ -298,7 +298,8 @@ class _CodeEditorPanelState extends State<CodeEditorPanel> {
         CodeSnippetScope.channelsOnly =>
           '📁 Place in lib/config/notification_channels.dart — defines channel routing table.',
         CodeSnippetScope.queuesOnly =>
-          '📁 Place in lib/config/notification_queues.dart — defines screen positions & gesture rules.',
+          '📁 Place in lib/config/notification_queues.dart — defines screen '
+              'positions & gesture rules.',
       };
 }
 

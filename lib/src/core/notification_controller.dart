@@ -189,7 +189,7 @@ class NotificationController {
   }
 
   /// The current version of the flutter_notification_queue package.
-  static const String version = '0.7.2';
+  static const String version = '0.8.0-dev';
 
   /// The configuration manager for this controller instance.
   @internal

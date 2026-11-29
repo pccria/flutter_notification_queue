@@ -167,6 +167,9 @@ class NotificationChannel {
     this.defaultPriority = NotificationPriority.normal,
   });
 
+  /// Channel Name
+  final String name;
+
   static Set<NotificationChannel> standardChannels({
     final QueuePosition? position,
     final Duration? defaultDismissDuration = const Duration(seconds: 5),
@@ -199,9 +202,6 @@ class NotificationChannel {
           vibrate: vibrate,
         ),
       };
-
-  /// Channel Name
-  final String name;
 
   /// A brief description of Channel Intention
   final String? description;

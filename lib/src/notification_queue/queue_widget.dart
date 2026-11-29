@@ -1926,7 +1926,7 @@ class QueueWidgetState extends State<QueueWidget>
       widget.queue.position,
       KeyedSubtree(
         key: item.globalKey,
-        child: DraggableTransitions(
+        child: NotificationSwipeDismissible(
           notification: item.widget,
         ),
       ),

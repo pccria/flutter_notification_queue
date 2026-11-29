@@ -984,23 +984,44 @@ The major evolutionary phases across FNQ's history and active exploration:
   added WCAG 2.1 AA accessibility options (`NotificationA11yOptions`), desktop
   right-click context menu engine, and `NotificationThemeData`.
 
-### Continuous Egress & Infrastructure Maturation: v0.7.x (Active Development)
-- **Status**: Active, unreleased development version.
+### Continuous Egress & Infrastructure Maturation: v0.7.0 – v0.7.2 (Completed)
+- **Status**: Shipped (`v0.7.0`–`v0.7.2`).
 - **Architectural Shift**: Physical continuous egress, invariant timekeeping,
   and multi-tenancy reality testing.
 - **Key Deliverables**: Card-centric `DismissEgress` and `EgressFlightOverlay`;
   cross-queue slot relocation; token-based invariant engine
-  (`TimerPauseReason`); queue-level stasis (`NotificationTimerScope`); Studio
-  multi-tenant split-viewport validation.
+  (`TimerPauseReason`); queue-level stasis (`NotificationTimerScope`);
+  `QueueStasisManager` and `QueueA11yAnnouncer` delegates; `QueuePaused` /
+  `QueueResumed` telemetry; Studio multi-tenant split-viewport validation.
 
-### Gesture Rationalization & Legacy Purge: v0.8.x (Planned)
-- **Architectural Shift**: Conceptual gesture unification and dead-code purge.
-- **Key Deliverables**:
-  1. Consolidate fragmented spatial movement (`Reorder`, `Relocate`,
-     `ReorderAndRelocate`) into a single, cohesive spatial movement engine.
-  2. Rationalize card retention actions (`Pin`, `Snooze`) out of standalone
-     drag behaviors into a dedicated card action/retention model.
-  3. Purge legacy `DismissZone` and screen-edge target machinery (~1,200 LOC).
+### Architecture Decomposition & Legacy Gesture Purge: v0.8.0-dev (Active)
+- **Architectural Shift**: Coordinator/widget modularization, internal spatial
+  plugin consolidation without public API churn, and removal of colliding
+  screen-edge drag machinery.
+- **Key Decisions & Deliverables**:
+  1. **Purged Legacy Edge-Drag Targets**: Removed `DismissZone`,
+     `DismissalTargets` (~916 LOC), `DismissFeedbackOverlay` (~267 LOC), plus
+     experimental edge-drag intents (`Pin`, `Snooze`, `CustomAction`) and
+     `IntentTargets` (~953 LOC).
+  2. **Unified Internal Spatial Engine**: Consolidated `ReorderGesturePlugin`,
+     `RelocateGesturePlugin`, and `ReorderRelocateGesturePlugin` into one
+     internal `SpatialMovementGesturePlugin`, preserving the established public
+     `Reorder`, `Relocate`, and `ReorderAndRelocate` classes (`zero` new public
+     spatial class churn; unique `String` channel names retained without extra
+     token wrappers).
+  3. **Coordinator & Widget Decomposition**: Extracted `QueueRelocationEngine`
+     from `QueueCoordinator` and decomposed `NotificationWidgetState` into
+     internal subcomponents (`NotificationProgressBar`, `NotificationCardHeader`,
+     `NotificationCardActions`, `NotificationSwipeDismissible`).
+  4. **Dormant Geometry Primitives (`EdgeDropZone`)**: Kept
+     `lib/src/notification/interaction/zones/edges.dart` (`Left/Right/Top/
+     BottomEdgeDropZone`) and its unit suite (`zone_unit_test.dart`) intact
+     even though it has zero active `lib/` callers after the edge-drag purge,
+     preserving verified screen-edge hit/hysteresis math for potential future
+     edge-anchored UI features.
+  5. **Card Actions (`R-05`, In Design)**: With drag-to-pin/snooze retired to
+     eliminate gesture collision with `Dismiss`, expanding `NotificationAction`
+     into a declarative `sealed class` model is under design.
 
 ### Native Multi-Window & 1:N Multi-View Coordination: v0.9.x+ (Exploratory)
 - **Architectural Shift**: First-class multi-view orchestration.

@@ -6,6 +6,13 @@ part of 'zones.dart';
 /// relative to a configurable threshold. The [isNatural] flag applies a
 /// stricter hysteresis policy for "home" edges — the edge(s) the queue
 /// naturally sits against — to prevent accidental triggers.
+///
+/// **Status (`v0.8.0-dev`)**: Preserved intentionally as a tested, dormant
+/// geometry primitive (`test/interaction/zone_unit_test.dart`). Following the
+/// removal of `DismissZone` (`R-01`–`R-03`) and full-card edge-drag intents
+/// (`Pin`, `Snooze`, `CustomAction` in `R-05`), `EdgeDropZone` has no active
+/// runtime callers in `lib/`. Kept for potential future edge-anchored or HUD
+/// interactions.
 sealed class EdgeDropZone extends DropZone {
   const EdgeDropZone({this.isNatural = false});
 

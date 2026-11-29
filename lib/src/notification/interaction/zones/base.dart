@@ -10,7 +10,7 @@ part of 'zones.dart';
 ///
 /// ```
 /// DropZone              (abstract — any spatial target for a drag drop)
-/// └── EdgeDropZone      (sealed — a screen-edge, engaged by proximity)
+/// └── EdgeDropZone      (sealed — screen-edge proximity; dormant in v0.8.0+)
 ///     ├── LeftEdgeDropZone
 ///     ├── RightEdgeDropZone
 ///     ├── TopEdgeDropZone

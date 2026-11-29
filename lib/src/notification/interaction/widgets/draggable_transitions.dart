@@ -131,9 +131,11 @@ class DraggableTransitionsState extends State<DraggableTransitions>
     final dragBehavior = widget.notification.dragBehavior ??
         widget.notification.queue.dragBehavior;
     final position = widget.notification.queue.position;
-    final escapeThreshold = dragBehavior is ReorderAndRelocate
-        ? (dragBehavior as ReorderAndRelocate).escapeThresholdInPixels
-        : 80.0;
+    final escapeThreshold = switch (dragBehavior) {
+      ReorderAndRelocate(:final escapeThresholdInPixels) =>
+        escapeThresholdInPixels,
+      _ => 80.0,
+    };
 
     _fsm = GestureStateMachine(
       initialBehavior: dragBehavior,
@@ -323,7 +325,7 @@ class DraggableTransitionsState extends State<DraggableTransitions>
 
     void onDragEnd(final DraggableDetails details) {
       final isDismiss = behavior is Dismiss;
-      final isEgressDismiss = isDismiss && behavior.zones == null;
+      final isEgressDismiss = isDismiss;
 
       final pointer = _fsm.pointerPosition ?? details.offset;
       final startPos = _dragStartData?.pointerPosition ?? pointer;
@@ -428,30 +430,22 @@ class DraggableTransitionsState extends State<DraggableTransitions>
 
     final position = widget.notification.queue.position;
     final Object data = switch (behavior) {
-      Relocate() => position,
+      Reorder() || ReorderAndRelocate() => stateIndexOfThisItem(),
       Dismiss() => position.alignment,
-      Reorder() => stateIndexOfThisItem(),
-      ReorderAndRelocate() => stateIndexOfThisItem(),
-      Snooze() => position.alignment,
-      Pin() => position.alignment,
-      CustomAction() => position.alignment,
-      _ => position,
+      Relocate() || Disabled() => position,
     };
-    final childWhenDragging = behavior is Reorder ||
-            behavior is ReorderAndRelocate
-        ? ReorderPlaceholder(
-            child: _buildDummyGhost(_dragStartData?.widgetSize ?? Size.zero),
-          )
-        : (behavior is Dismiss &&
-                behavior.zones == null &&
-                behavior.showUnderlay
-            ? EgressUnderlay(
-                gestureState: _fsm,
-                behavior: behavior,
-                position: widget.notification.queue.position,
-                cardSize: _dragStartData?.widgetSize,
-              )
-            : const SizedBox.shrink());
+    final childWhenDragging = switch (behavior) {
+      Reorder() || ReorderAndRelocate() => ReorderPlaceholder(
+          child: _buildDummyGhost(_dragStartData?.widgetSize ?? Size.zero),
+        ),
+      Dismiss(:final showUnderlay) when showUnderlay => EgressUnderlay(
+          gestureState: _fsm,
+          behavior: behavior,
+          position: widget.notification.queue.position,
+          cardSize: _dragStartData?.widgetSize,
+        ),
+      _ => const SizedBox.shrink(),
+    };
 
     if (isLongPress) {
       return LongPressDraggable<Object>(
@@ -508,23 +502,7 @@ class DraggableTransitionsState extends State<DraggableTransitions>
         position: position,
         distanceFraction: behavior.dismissThreshold,
       );
-      final isEgressCommit = progress >= 1.0;
-      final isLegacyHit = behavior.zones != null &&
-          _passedThreshold(
-            pointer,
-            behavior.thresholdInPixels,
-            _getZones(behavior, position),
-          );
-      passedThreshold = isEgressCommit || isLegacyHit;
-    } else if (behavior is Snooze ||
-        behavior is Pin ||
-        behavior is CustomAction) {
-      final zones = _getZones(behavior, position);
-      passedThreshold = _passedThreshold(
-        pointer,
-        behavior.thresholdInPixels,
-        zones,
-      );
+      passedThreshold = progress >= 1.0;
     } else if (behavior is Relocate || behavior is ReorderAndRelocate) {
       final relocateZones =
           _getZones(behavior, position).cast<PositionDropZone>();
@@ -563,25 +541,13 @@ class DraggableTransitionsState extends State<DraggableTransitions>
   List<DropZone> _getZones(
     final QueueNotificationBehavior behavior,
     final QueuePosition position,
-  ) {
-    if (behavior is Dismiss) {
-      return edgesFromDismissZone(
-        behavior.zones ?? DismissZone.sideEdges,
-        position,
-      );
-    } else if (behavior is Snooze) {
-      return edgesFromDismissZone(DismissZone.sideEdges, position);
-    } else if (behavior is Pin) {
-      return edgesFromDismissZone(DismissZone.sideEdges, position);
-    } else if (behavior is CustomAction) {
-      return edgesFromDismissZone(DismissZone.sideEdges, position);
-    } else if (behavior is Relocate) {
-      return zonesFromPositions(behavior.positions, position);
-    } else if (behavior is ReorderAndRelocate) {
-      return zonesFromPositions(behavior.positions, position);
-    }
-    return [];
-  }
+  ) =>
+      switch (behavior) {
+        Relocate(:final positions) => zonesFromPositions(positions, position),
+        ReorderAndRelocate(:final positions) =>
+          zonesFromPositions(positions, position),
+        _ => const [],
+      };
 
   bool _passedThreshold(
     final Offset? globalOffset,

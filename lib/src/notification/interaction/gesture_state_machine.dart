@@ -391,10 +391,7 @@ class GestureStateMachine extends ValueNotifier<GestureState> {
 
     final behavior = _activeBehavior;
 
-    if (behavior is Dismiss ||
-        behavior is Snooze ||
-        behavior is Pin ||
-        behavior is CustomAction) {
+    if (behavior is Dismiss) {
       final currentPassedThreshold = passedThreshold ??
           (value is GestureDismissing &&
               (value as GestureDismissing).passedThreshold);

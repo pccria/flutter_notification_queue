@@ -199,7 +199,7 @@ class ProjectInfoDialog extends StatelessWidget {
                         title: 'Intent-First Gestures',
                         description:
                             'Interactive drag gestures for Dismiss, Reorder, '
-                            'Relocate, Snooze, and Pinning.',
+                            'and Relocate.',
                       ),
                       const SizedBox(height: 8),
                       const _CapabilityTile(

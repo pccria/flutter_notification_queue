@@ -124,8 +124,6 @@ Declarative configuration object for spatial layout and stacking behavior.
   `escapeVelocity`, `enableTilt`, `showUnderlay`, `dismissIcon`, `dismissColor`.
 
 ##### 2. Spatial Movement (Reorder & Relocate)
-*Note: In `v0.7.x`, spatial movement is exposed via separate classes. In
-`v0.8.x`, these converge into a single unified spatial movement behavior.*
 - `Reorder({thresholdInPixels, springPhysics})`:
   In-queue live stack reordering with gravity-well hysteresis.
 - `Relocate.to(positions, {permanent, springPhysics})`:
@@ -134,14 +132,7 @@ Declarative configuration object for spatial layout and stacking behavior.
   Hybrid interaction: reorders locally or relocates across queues when dragged
   past escape threshold (`escapeThresholdInPixels`).
 
-##### 3. Retention & Card Actions (@experimental)
-*Note: Drag-to-action is experimental in `v0.7.x` and evolving into a dedicated
-action/retention model (header action pills, context menus, reveal actions).*
-- `Pin()`: Pins the card to prevent auto-dismiss and gesture dismissals.
-- `Snooze({duration})`: Temporarily shelves the card for later re-display.
-- `CustomAction({actionName})`: Dispatches a developer-defined action event.
-
-##### 4. Interaction Disabled
+##### 3. Interaction Disabled
 - `Disabled()`: Disables all drag interaction gestures.
 
 #### Dismiss Egress Strategies (`DismissEgress`)

@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.8.0-dev] - unreleased
+
+### Architecture Modularization & Clean Code
+- **Notification Card Subcomponent Decomposition (`R-08`)**:
+  - Decomposed monolithic `NotificationWidgetState` into internal modular subcomponents (hidden from the public barrel):
+    - `NotificationProgressBar`: Dismissal countdown progress indicator driven by an `Animation<double>?`, dynamically hidden on expansion.
+    - `NotificationCardHeader`: Encapsulates expand toggle button (with queue-direction-aware chevron rotation), title rendering with text-direction estimation, and hover-fading close button.
+    - `NotificationCardActions`: Encapsulates action button rendering inside cards.
+    - `NotificationSwipeDismissible`: Dedicated drag/egress wrapper encapsulating `DraggableTransitions`.
+  - Streamlined `NotificationWidgetState.build()` reducing widget state complexity and boilerplate by over 200 LOC.
+  - Added isolated widget tests in `test/src/notification/widget_decomposition_test.dart`.
+- **Unified Internal Spatial Engine (`R-04`)**:
+  - Consolidated fragmented `reorder.dart`, `relocate.dart`, and `reorder_relocate.dart` implementations into a single internal `SpatialMovementGesturePlugin` (-400+ lines of duplicate gesture handling code).
+  - Preserved the established public behavior API (`Reorder`, `Relocate`, `ReorderAndRelocate`) with zero public vocabulary churn.
+  - Added unified resolution test coverage in `test/interaction/spatial_movement_test.dart`.
+- **Coordinator Delegate Decomposition Phase 2 (`R-07`)**:
+  - Extracted `QueueRelocationEngine` to encapsulate cross-queue card transfers,
+    inter-card slot targeting, permanent queue redirection, sibling migration,
+    and drag interaction focus.
+  - Introduced `QueueRelocationHost` contract to decouple relocation orchestration
+    from `QueueCoordinator`'s internal storage and key maps.
+  - Maintained 100% backward compatibility via `QueueCoordinator` composite facade
+    methods (`moveWidget`, `relocateWidget`, `relocateById`, `setInteractionFocus`,
+    `clearInteractionFocus`).
+  - Added isolated unit test coverage in `queue_relocation_engine_test.dart`.
+
+### Breaking Changes & Legacy Purge
+- **Purge Obsolete Screen-Edge Targets & Legacy Drag Intents (`R-01`, `R-02`, `R-03`, `R-05`)**:
+  - Removed deprecated `enum DismissZone` and `Dismiss.zones` constructor parameter.
+  - Deleted obsolete screen-edge target machinery (`DismissalTargets` ~916 LOC) and `DismissFeedbackOverlay` (~267 LOC).
+  - Converted `DismissGesturePlugin` to a pure, streamlined implementation driving card-centric `DismissEgress` and `EgressFeedbackOverlay` without legacy zone compatibility shims.
+  - Removed legacy drop-zone resolver `edgesFromDismissZone`.
+  - Removed obsolete full-card edge-drag intent behaviors (`Pin`, `Snooze`, `CustomAction` in `drag_intents.dart`), their gesture plugins, and legacy `IntentTargets` screen-edge overlays (~953 LOC). Use `controller.pin()` / `controller.snooze()` and desktop context menu actions directly while the rationalized `NotificationAction` model is finalized.
+  - Streamlined Studio configurator and snippet generators accordingly.
+
 ## [0.7.2] - 2026-11-21
 
 ### Core Telemetry & Stasis Events

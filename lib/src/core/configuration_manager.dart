@@ -140,14 +140,11 @@ class ConfigurationManager {
         queue.longPressDragBehavior,
         queue.dragBehavior,
       ]) {
-        final Set<QueuePosition>? positions;
-        if (behavior is Relocate) {
-          positions = (behavior as Relocate).positions;
-        } else if (behavior is ReorderAndRelocate) {
-          positions = (behavior as ReorderAndRelocate).positions;
-        } else {
-          positions = null;
-        }
+        final Set<QueuePosition>? positions = switch (behavior) {
+          Relocate(:final positions) => positions,
+          ReorderAndRelocate(:final positions) => positions,
+          _ => null,
+        };
 
         if (positions != null) {
           // Self-inclusion: add source position to targets
@@ -185,10 +182,13 @@ class ConfigurationManager {
         queue.longPressDragBehavior,
         queue.dragBehavior,
       ]) {
-        if (behavior is Relocate) {
-          targets.addAll((behavior as Relocate).positions);
-        } else if (behavior is ReorderAndRelocate) {
-          targets.addAll((behavior as ReorderAndRelocate).positions);
+        switch (behavior) {
+          case Relocate(:final positions):
+            targets.addAll(positions);
+          case ReorderAndRelocate(:final positions):
+            targets.addAll(positions);
+          default:
+            break;
         }
       }
 

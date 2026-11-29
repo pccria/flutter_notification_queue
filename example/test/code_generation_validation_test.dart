@@ -249,36 +249,12 @@ void main() {
       );
     });
 
-    test('emits Dismiss with all DismissZone variants', () {
-      for (final zone in DismissZone.values) {
-        final setup = StudioSetup(
-          queues: {
-            QueuePosition.topCenter: QueueSetup(dragDismissZone: zone),
-          },
-          channels: const {},
-        );
-        final code = generateCode(
-          setup: setup,
-          draft: const NotificationDraft(),
-          scope: CodeSnippetScope.queuesOnly,
-        );
-
-        expect(
-          code,
-          contains(
-            'dragBehavior: const Dismiss(zones: DismissZone.${zone.name}),',
-          ),
-        );
-      }
-    });
-
-    test('emits Snooze and Pin behaviors', () {
+    test('emits Disabled and Reorder behaviors', () {
       const setup = StudioSetup(
         queues: {
           QueuePosition.topRight: QueueSetup(
-            dragBehaviorType: Snooze,
-            dragSnoozeSeconds: 15,
-            longPressBehaviorType: Pin,
+            dragBehaviorType: Disabled,
+            longPressBehaviorType: Reorder,
           ),
         },
         channels: {},
@@ -289,13 +265,8 @@ void main() {
         scope: CodeSnippetScope.queuesOnly,
       );
 
-      expect(
-        code,
-        contains(
-          'dragBehavior: const Snooze(duration: Duration(seconds: 15)),',
-        ),
-      );
-      expect(code, contains('longPressDragBehavior: const Pin(),'));
+      expect(code, contains('dragBehavior: const Disabled(),'));
+      expect(code, contains('longPressDragBehavior: const Reorder(),'));
     });
 
     test('emits Relocate.to with targets and permanent flag', () {

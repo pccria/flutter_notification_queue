@@ -91,16 +91,12 @@ class QueueSetup extends Equatable {
     this.dragEscapeVelocity = 600.0,
     this.dragDismissEnableTilt = true,
     this.dragDismissShowUnderlay = true,
-    this.dragDismissZone,
-    this.dragSnoozeSeconds = 5,
     this.longPressBehaviorType = Disabled,
     this.longPressDismissEgress = DismissEgressOption.horizontal,
     this.longPressDismissThreshold = 0.40,
     this.longPressEscapeVelocity = 600.0,
     this.longPressDismissEnableTilt = true,
     this.longPressDismissShowUnderlay = true,
-    this.longPressDismissZone,
-    this.longPressSnoozeSeconds = 5,
     this.relocateTargets = const {},
     this.relocatePermanent = false,
     this.closeButtonBehaviorType = AlwaysVisible,
@@ -140,16 +136,12 @@ class QueueSetup extends Equatable {
   final double dragEscapeVelocity;
   final bool dragDismissEnableTilt;
   final bool dragDismissShowUnderlay;
-  final DismissZone? dragDismissZone;
-  final int dragSnoozeSeconds;
   final Type longPressBehaviorType;
   final DismissEgressOption longPressDismissEgress;
   final double longPressDismissThreshold;
   final double longPressEscapeVelocity;
   final bool longPressDismissEnableTilt;
   final bool longPressDismissShowUnderlay;
-  final DismissZone? longPressDismissZone;
-  final int longPressSnoozeSeconds;
   final Set<QueuePosition> relocateTargets;
   final bool relocatePermanent;
   final Type closeButtonBehaviorType;
@@ -195,18 +187,12 @@ class QueueSetup extends Equatable {
     final double? dragEscapeVelocity,
     final bool? dragDismissEnableTilt,
     final bool? dragDismissShowUnderlay,
-    final DismissZone? dragDismissZone,
-    final bool clearDragDismissZone = false,
-    final int? dragSnoozeSeconds,
     final Type? longPressBehaviorType,
     final DismissEgressOption? longPressDismissEgress,
     final double? longPressDismissThreshold,
     final double? longPressEscapeVelocity,
     final bool? longPressDismissEnableTilt,
     final bool? longPressDismissShowUnderlay,
-    final DismissZone? longPressDismissZone,
-    final bool clearLongPressDismissZone = false,
-    final int? longPressSnoozeSeconds,
     final Set<QueuePosition>? relocateTargets,
     final bool? relocatePermanent,
     final Type? closeButtonBehaviorType,
@@ -242,10 +228,6 @@ class QueueSetup extends Equatable {
             dragDismissEnableTilt ?? this.dragDismissEnableTilt,
         dragDismissShowUnderlay:
             dragDismissShowUnderlay ?? this.dragDismissShowUnderlay,
-        dragDismissZone: clearDragDismissZone
-            ? null
-            : (dragDismissZone ?? this.dragDismissZone),
-        dragSnoozeSeconds: dragSnoozeSeconds ?? this.dragSnoozeSeconds,
         longPressBehaviorType:
             longPressBehaviorType ?? this.longPressBehaviorType,
         longPressDismissEgress:
@@ -258,11 +240,6 @@ class QueueSetup extends Equatable {
             longPressDismissEnableTilt ?? this.longPressDismissEnableTilt,
         longPressDismissShowUnderlay:
             longPressDismissShowUnderlay ?? this.longPressDismissShowUnderlay,
-        longPressDismissZone: clearLongPressDismissZone
-            ? null
-            : (longPressDismissZone ?? this.longPressDismissZone),
-        longPressSnoozeSeconds:
-            longPressSnoozeSeconds ?? this.longPressSnoozeSeconds,
         relocateTargets: relocateTargets ?? this.relocateTargets,
         relocatePermanent: relocatePermanent ?? this.relocatePermanent,
         closeButtonBehaviorType:
@@ -328,9 +305,6 @@ class QueueSetup extends Equatable {
   /// Builds the [DragBehavior] from [dragBehaviorType].
   DragBehavior toDragBehavior(final QueuePosition position) {
     if (dragBehaviorType == Dismiss) {
-      if (dragDismissZone != null) {
-        return Dismiss(zones: dragDismissZone);
-      }
       return Dismiss(
         egress: dragDismissEgress.toEgress(),
         dismissThreshold: dragDismissThreshold,
@@ -338,12 +312,6 @@ class QueueSetup extends Equatable {
         enableTilt: dragDismissEnableTilt,
         showUnderlay: dragDismissShowUnderlay,
       );
-    }
-    if (dragBehaviorType == Snooze) {
-      return Snooze(duration: Duration(seconds: dragSnoozeSeconds));
-    }
-    if (dragBehaviorType == Pin) {
-      return const Pin();
     }
     if (dragBehaviorType == Relocate) {
       return relocateTargets.isEmpty
@@ -367,9 +335,6 @@ class QueueSetup extends Equatable {
   /// Builds the [LongPressDragBehavior] from [longPressBehaviorType].
   LongPressDragBehavior toLongPressBehavior(final QueuePosition position) {
     if (longPressBehaviorType == Dismiss) {
-      if (longPressDismissZone != null) {
-        return Dismiss(zones: longPressDismissZone);
-      }
       return Dismiss(
         egress: longPressDismissEgress.toEgress(),
         dismissThreshold: longPressDismissThreshold,
@@ -377,12 +342,6 @@ class QueueSetup extends Equatable {
         enableTilt: longPressDismissEnableTilt,
         showUnderlay: longPressDismissShowUnderlay,
       );
-    }
-    if (longPressBehaviorType == Snooze) {
-      return Snooze(duration: Duration(seconds: longPressSnoozeSeconds));
-    }
-    if (longPressBehaviorType == Pin) {
-      return const Pin();
     }
     if (longPressBehaviorType == Relocate) {
       return relocateTargets.isEmpty
@@ -487,16 +446,12 @@ class QueueSetup extends Equatable {
         dragEscapeVelocity,
         dragDismissEnableTilt,
         dragDismissShowUnderlay,
-        dragDismissZone,
-        dragSnoozeSeconds,
         longPressBehaviorType,
         longPressDismissEgress,
         longPressDismissThreshold,
         longPressEscapeVelocity,
         longPressDismissEnableTilt,
         longPressDismissShowUnderlay,
-        longPressDismissZone,
-        longPressSnoozeSeconds,
         relocateTargets,
         relocatePermanent,
         closeButtonBehaviorType,

@@ -5,7 +5,7 @@ part of 'core.dart';
 /// Owns the [OverlayPortalController] and manages the lifecycle of queue
 /// widgets. Implements [NotificationScopeState] so that [NotificationScope]
 /// can attach it to a [NotificationController].
-class QueueCoordinator implements NotificationScopeState {
+class QueueCoordinator implements NotificationScopeState, QueueRelocationHost {
   QueueCoordinator({
     final ConfigurationManager? configuration,
     this.controller,
@@ -89,6 +89,7 @@ class QueueCoordinator implements NotificationScopeState {
   Stream<NotificationEvent> get events => _eventController.stream;
 
   /// Emits [event] on [events] and records it in history if enabled.
+  @override
   @internal
   void emitEvent(final NotificationEvent event) {
     if (!_eventController.isClosed) {
@@ -134,37 +135,23 @@ class QueueCoordinator implements NotificationScopeState {
   final _activeQueuesNotifier =
       ValueNotifier<Map<QueuePosition, NotificationQueue>>({});
 
+  late final _relocationEngine = QueueRelocationEngine(host: this);
+
   /// Tracks the active drag-and-drop source and hovered target queue so
   /// overlapping stacks can dynamically adjust z-order and dimming.
-  final _interactionFocusNotifier =
-      ValueNotifier<({QueuePosition source, QueuePosition? target})?>(null);
-
   ValueListenable<({QueuePosition source, QueuePosition? target})?>
-      get interactionFocus => _interactionFocusNotifier;
+      get interactionFocus => _relocationEngine.interactionFocus;
 
   /// Updates the active interaction focus, bringing the hovered mounted queue
   /// above siblings in z-order.
   void setInteractionFocus({
     required final QueuePosition source,
     final QueuePosition? target,
-  }) {
-    if (_isDisposed) {
-      return;
-    }
-    final next = (source: source, target: target);
-    if (_interactionFocusNotifier.value == next) {
-      return;
-    }
-    _interactionFocusNotifier.value = next;
-    bringToFront(target ?? source);
-  }
+  }) =>
+      _relocationEngine.setInteractionFocus(source: source, target: target);
 
   /// Clears active drag interaction focus.
-  void clearInteractionFocus() {
-    if (!_isDisposed && _interactionFocusNotifier.value != null) {
-      _interactionFocusNotifier.value = null;
-    }
-  }
+  void clearInteractionFocus() => _relocationEngine.clearInteractionFocus();
 
   final _stasisManager = QueueStasisManager();
   final _a11yAnnouncer = const QueueA11yAnnouncer();
@@ -245,7 +232,7 @@ class QueueCoordinator implements NotificationScopeState {
     if (!_isDisposed) {
       try {
         _activeQueuesNotifier.value = {};
-        _interactionFocusNotifier.value = null;
+        _relocationEngine.clearInteractionFocus();
       } on Object catch (e) {
         _logger.debug('Error resetting active queues notifier on detach: $e');
       }
@@ -268,7 +255,7 @@ class QueueCoordinator implements NotificationScopeState {
     _historyLogger.dispose();
     try {
       _activeQueuesNotifier.dispose();
-      _interactionFocusNotifier.dispose();
+      _relocationEngine.dispose();
       _stasisManager.dispose();
     } on Object catch (e) {
       _logger.debug('Error disposing active queues notifier: $e');
@@ -610,16 +597,12 @@ class QueueCoordinator implements NotificationScopeState {
     final String id,
     final QueuePosition newPosition, {
     final int? targetIndex,
-  }) {
-    final activeWidget = _resolveActiveWidget(id);
-    if (activeWidget != null) {
-      moveWidget(
-        activeWidget,
-        toPosition: newPosition,
+  }) =>
+      _relocationEngine.relocateById(
+        id,
+        newPosition,
         targetIndex: targetIndex,
       );
-    }
-  }
 
   /// Moves the notification described by [notification] to [newPosition],
   /// optionally inserting at [targetIndex].
@@ -628,12 +611,12 @@ class QueueCoordinator implements NotificationScopeState {
     final AppNotification notification,
     final QueuePosition newPosition, {
     final int? targetIndex,
-  }) {
-    final id = notification.id;
-    if (id != null) {
-      relocateById(id, newPosition, targetIndex: targetIndex);
-    }
-  }
+  }) =>
+      _relocationEngine.relocate(
+        notification,
+        newPosition,
+        targetIndex: targetIndex,
+      );
 
   /// Atomically moves [notification] to [toPosition], optionally inserting at
   /// [targetIndex].
@@ -652,176 +635,14 @@ class QueueCoordinator implements NotificationScopeState {
     final int? targetIndex,
     final bool permanent = false,
     final bool migrateSiblings = true,
-  }) {
-    final notificationQueue = notification.queue;
-    NotificationWidget? newNotification;
-    QueuePosition fromPosition = notificationQueue.position;
-    var sourceKey = _widgetStateKeys[fromPosition];
-    if (sourceKey?.currentState == null ||
-        !sourceKey!.currentState!.containsId(notification.id)) {
-      for (final entry in _widgetStateKeys.entries) {
-        if (entry.value.currentState != null &&
-            entry.value.currentState!.containsId(notification.id)) {
-          fromPosition = entry.key;
-          sourceKey = entry.value;
-          break;
-        }
-      }
-    }
-
-    // ── Same-Queue Move (In-Place Reorder) ───────────────────────────────────
-    if (fromPosition == toPosition) {
-      if (targetIndex != null) {
-        reorderWidget(notification, targetIndex);
-      }
-      return notification;
-    }
-
-    // ── Cross-Queue Relocation ──────────────────────────────────────────────
-    bool isPermanent = permanent;
-    if (!isPermanent) {
-      for (final behavior in [
-        notificationQueue.longPressDragBehavior,
-        notificationQueue.dragBehavior,
-      ]) {
-        if (behavior is Relocate && (behavior as Relocate).permanent) {
-          isPermanent = true;
-          break;
-        }
-        if (behavior is ReorderAndRelocate &&
-            (behavior as ReorderAndRelocate).permanent) {
-          isPermanent = true;
-          break;
-        }
-      }
-    }
-
-    // Capture sibling notifications before removing the dragged card.
-    // In permanent relocation, ALL notifications (active and pending) migrate.
-    final pendingToMigrate = <NotificationWidget>[];
-    final activeToMigrate = <NotificationWidget>[];
-
-    if (isPermanent && migrateSiblings) {
-      final state = sourceKey?.currentState;
-      if (state != null) {
-        // Drain pending notifications first so remove() does NOT promote them
-        // into the old queue!
-        pendingToMigrate.addAll(
-          state.drainPendingNotifications(
-            excludeId: notification.id,
-          ),
-        );
-        activeToMigrate.addAll(
-          state.activeNotifications.where(
-            (final n) => n.id != notification.id,
-          ),
-        );
-      }
-      // Capture any unmounted notifications in _initializationQueue
-      final initQueue = _initializationQueue[fromPosition];
-      if (initQueue != null) {
-        pendingToMigrate.addAll(
-          initQueue
-              .where((final e) => e.id != notification.id)
-              .map((final e) => e.blueprint),
-        );
-        initQueue.clear();
-      }
-    }
-
-    // 1. Remove from source
-    bool removed = false;
-    final sourceState = sourceKey?.currentState;
-    if (sourceState != null) {
-      removed = sourceState.remove(notification);
-    } else {
-      // Check initialization queue
-      final initQueue = _initializationQueue[fromPosition];
-      if (initQueue != null) {
-        final initialLen = initQueue.length;
-        initQueue.removeWhere((final n) => n.id == notification.id);
-        removed = initQueue.length < initialLen;
-      }
-    }
-
-    // 2. Add to target if removed
-    if (removed) {
-      final targetQueue = toPosition.generateQueueFrom(notification.queue);
-      final migrated = notification.copyToQueue(targetQueue);
-      newNotification = migrated;
-      _positionById[notification.id] = toPosition;
-
-      final targetKey = _widgetStateKeys[toPosition];
-      final targetState = targetKey?.currentState;
-
-      if (targetState != null) {
-        if (targetIndex != null) {
-          targetState.insertAt(
-            migrated,
-            targetIndex: targetIndex,
-            isExternalDrop: true,
-          );
-        } else {
-          targetState.enqueue(
-            NotificationEntry(blueprint: migrated, queue: targetQueue),
-          );
-        }
-      } else {
-        _initializationQueue
-            .putIfAbsent(toPosition, () => [])
-            .add(NotificationEntry(blueprint: migrated, queue: targetQueue));
-        _mountQueue(targetQueue);
-      }
-
-      final config = configuration;
-      if (isPermanent && migrateSiblings) {
-        config.relocateQueuePosition(fromPosition, toPosition);
-        _eventController.add(
-          QueuePositionRelocated(
-            from: fromPosition,
-            to: toPosition,
-            permanent: true,
-          ),
-        );
-
-        // Migrate all remaining active notifications in this queue
-        for (final sibling in activeToMigrate) {
-          moveWidget(
-            sibling,
-            toPosition: toPosition,
-            permanent: false,
-            migrateSiblings: false,
-          );
-        }
-
-        // Migrate all pending notifications to the new queue
-        WidgetsBinding.instance.addPostFrameCallback((final _) {
-          for (final pending in pendingToMigrate) {
-            final targetPending = pending.copyToQueue(targetQueue);
-            _eventController.add(
-              NotificationRelocated(
-                notification: targetPending,
-                from: fromPosition,
-                to: toPosition,
-              ),
-            );
-            queue(targetPending);
-          }
-        });
-      }
-
-      _eventController.add(
-        NotificationRelocated(
-          notification: newNotification,
-          from: fromPosition,
-          to: toPosition,
-          toIndex: targetIndex,
-        ),
+  }) =>
+      _relocationEngine.moveWidget(
+        notification,
+        toPosition: toPosition,
+        targetIndex: targetIndex,
+        permanent: permanent,
+        migrateSiblings: migrateSiblings,
       );
-    }
-
-    return newNotification;
-  }
 
   /// Moves [notification] (by widget reference) to [newPosition].
   ///
@@ -832,12 +653,138 @@ class QueueCoordinator implements NotificationScopeState {
     final bool permanent = false,
     final bool migrateSiblings = true,
   }) =>
-      moveWidget(
+      _relocationEngine.relocateWidget(
         notification,
-        toPosition: newPosition,
+        newPosition,
         permanent: permanent,
         migrateSiblings: migrateSiblings,
       );
+
+  // ── QueueRelocationHost Implementation ────────────────────────────────────
+
+  @override
+  NotificationWidget? resolveActiveWidget(final String id) =>
+      _resolveActiveWidget(id);
+
+  @override
+  QueueWidgetState? getQueueState(final QueuePosition position) =>
+      _widgetStateKeys[position]?.currentState;
+
+  @override
+  QueuePosition findPositionForNotificationId(
+    final String id, {
+    required final QueuePosition fallback,
+  }) {
+    final key = _widgetStateKeys[fallback];
+    if (key?.currentState != null && key!.currentState!.containsId(id)) {
+      return fallback;
+    }
+    for (final entry in _widgetStateKeys.entries) {
+      if (entry.value.currentState != null &&
+          entry.value.currentState!.containsId(id)) {
+        return entry.key;
+      }
+    }
+    return _positionById[id] ?? fallback;
+  }
+
+  @override
+  List<NotificationWidget> drainPendingForMigration(
+    final QueuePosition fromPosition, {
+    required final String excludeId,
+  }) {
+    final result = <NotificationWidget>[];
+    final state = _widgetStateKeys[fromPosition]?.currentState;
+    if (state != null) {
+      result.addAll(state.drainPendingNotifications(excludeId: excludeId));
+    }
+    final initQueue = _initializationQueue[fromPosition];
+    if (initQueue != null) {
+      result.addAll(
+        initQueue
+            .where((final e) => e.id != excludeId)
+            .map((final e) => e.blueprint),
+      );
+      initQueue.clear();
+    }
+    return result;
+  }
+
+  @override
+  List<NotificationWidget> getActiveSiblings(
+    final QueuePosition fromPosition, {
+    required final String excludeId,
+  }) {
+    final state = _widgetStateKeys[fromPosition]?.currentState;
+    if (state == null) {
+      return const [];
+    }
+    return state.activeNotifications
+        .where((final n) => n.id != excludeId)
+        .toList();
+  }
+
+  @override
+  bool removeFromSource(
+    final QueuePosition fromPosition,
+    final NotificationWidget notification,
+  ) {
+    final state = _widgetStateKeys[fromPosition]?.currentState;
+    if (state != null) {
+      return state.remove(notification);
+    }
+    final initQueue = _initializationQueue[fromPosition];
+    if (initQueue != null) {
+      final initialLen = initQueue.length;
+      initQueue.removeWhere((final n) => n.id == notification.id);
+      return initQueue.length < initialLen;
+    }
+    return false;
+  }
+
+  @override
+  void insertIntoTarget({
+    required final QueuePosition toPosition,
+    required final NotificationWidget migrated,
+    required final NotificationQueue targetQueue,
+    final int? targetIndex,
+  }) {
+    _positionById[migrated.id] = toPosition;
+    final targetKey = _widgetStateKeys[toPosition];
+    final targetState = targetKey?.currentState;
+
+    if (targetState != null) {
+      if (targetIndex != null) {
+        targetState.insertAt(
+          migrated,
+          targetIndex: targetIndex,
+          isExternalDrop: true,
+        );
+      } else {
+        targetState.enqueue(
+          NotificationEntry(blueprint: migrated, queue: targetQueue),
+        );
+      }
+    } else {
+      _initializationQueue
+          .putIfAbsent(toPosition, () => [])
+          .add(NotificationEntry(blueprint: migrated, queue: targetQueue));
+      _mountQueue(targetQueue);
+    }
+  }
+
+  @override
+  void relocateConfiguration(
+    final QueuePosition fromPosition,
+    final QueuePosition toPosition,
+  ) {
+    configuration.relocateQueuePosition(fromPosition, toPosition);
+  }
+
+  @override
+  void queueNotification(final NotificationWidget notification) {
+    queue(notification);
+  }
 
   // ── Reorder ──────────────────────────────────────────────────────────────
 
@@ -853,6 +800,7 @@ class QueueCoordinator implements NotificationScopeState {
   /// Reorders [notification] (by widget reference) to [targetIndex].
   ///
   /// Used internally by gesture plugins.
+  @override
   void reorderWidget(
     final NotificationWidget notification,
     final int targetIndex,
@@ -1137,6 +1085,7 @@ class QueueCoordinator implements NotificationScopeState {
     );
   }
 
+  @override
   void bringToFront(final QueuePosition position) {
     final current = _activeQueuesNotifier.value;
     if (!current.containsKey(position) ||

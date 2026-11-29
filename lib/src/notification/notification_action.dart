@@ -4,19 +4,12 @@ part of 'notification.dart';
 ///
 /// [NotificationWidget] **will be dismissed**
 /// after [onPressed] callback is executed.
-/// ```
+/// ```dart
 /// NotificationAction.button(
-///       label: 'Text',
-///       onPressed: () {},
-///       )
+///   label: 'Text',
+///   onPressed: () {},
+/// )
 /// ```
-/// creates a **button** in the *content of the notification* and
-/// ```
-/// NotificationAction.onTap(
-///       onPressed: () {},
-///       )
-/// ```
-/// executes [onPressed] callback *on notification tap*.
 class NotificationAction {
   const NotificationAction._({
     required this.label,
@@ -25,7 +18,7 @@ class NotificationAction {
     this.focusNode,
   });
 
-  /// Creates a buttoned action
+  /// Creates a buttoned action.
   factory NotificationAction.button({
     required final String label,
     required final void Function() onPressed,
@@ -38,13 +31,13 @@ class NotificationAction {
         focusNode: focusNode,
       );
 
-  /// Action Label text
+  /// Action label text.
   final String? label;
 
-  /// Action onPressed callback
+  /// Action callback executed when triggered.
   final void Function() onPressed;
 
-  /// Action type of [NotificationActionType]
+  /// Action type of [NotificationActionType].
   final NotificationActionType type;
 
   /// Optional [FocusNode] for keyboard focus traversal.

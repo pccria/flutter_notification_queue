@@ -284,7 +284,7 @@ NotificationQueue(
 ```
 
 > [!NOTE]
-> **Deprecation Notice**: The legacy screen-edge target parameter `Dismiss(zones: ...)` and `DismissZone` enum are deprecated in `v0.7.x` and will be removed in `v0.8.0`. Use `Dismiss(egress: ...)` with `DismissEgress` strategies instead. See the [v0.7 Migration Guide](doc/migration_v0_7.md).
+> **Egress Pathways**: Screen dismissal is driven by card-centric `Dismiss(egress: ...)` strategies via `DismissEgress` (`horizontal`, `natural`, `outward`, `cross`, `any`). The legacy `DismissZone` edge-docking parameters were permanently removed in `v0.8.0`. See the [v0.7 Migration Guide](doc/migration_v0_7.md).
 
 > [!TIP]
 > **Relocation Auto-Registration**: When target positions are defined in `Relocate.to({...})` or `ReorderAndRelocate.to(positions: {...})`, FNQ automatically registers sibling target queues, clones source queue styling, and configures self-inclusion so cards can return home.
@@ -454,8 +454,8 @@ NotificationQueue(
   (`Delete`/`Escape`/`Shift + Escape`).
 * **Desktop Context Menu**: Secondary-click and `Shift + F10` / Menu key context
   menus with auto-dismiss timer freezing and seamless single-click transitions.
-* **L-Shaped Corner Targets**: Unified corner drop zone bars eliminating visual
-  seams and duplicate close handles.
+* **Spatial Movement Reticles**: Clean in-queue drop slot indicators and
+  cross-queue target highlights without screen-edge clutter.
 * **Live Updates & Async Handles**: `NotificationHandle` and
   `controller.showAsync<T>()` for progress bars and promise-based operations.
 * **RTL Detection**: Automatic text direction detection for Arabic, Persian,

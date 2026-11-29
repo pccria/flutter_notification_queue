@@ -379,12 +379,7 @@ String _transitionSnippet(final Type t) => switch (t) {
     };
 
 String _behaviorSnippet(final Type t, final QueueSetup q, final bool isDrag) {
-  final zone = isDrag ? q.dragDismissZone : q.longPressDismissZone;
-
   if (t == Dismiss) {
-    if (zone != null) {
-      return 'const Dismiss(zones: DismissZone.${zone.name})';
-    }
     final egress = isDrag ? q.dragDismissEgress : q.longPressDismissEgress;
     final threshold =
         isDrag ? q.dragDismissThreshold : q.longPressDismissThreshold;
@@ -415,13 +410,6 @@ String _behaviorSnippet(final Type t, final QueueSetup q, final bool isDrag) {
       return 'const Dismiss()';
     }
     return 'const Dismiss(${args.join(', ')})';
-  }
-  if (t == Snooze) {
-    final secs = isDrag ? q.dragSnoozeSeconds : q.longPressSnoozeSeconds;
-    return 'const Snooze(duration: Duration(seconds: $secs))';
-  }
-  if (t == Pin) {
-    return 'const Pin()';
   }
   if (t == Relocate) {
     if (q.relocateTargets.isEmpty) {

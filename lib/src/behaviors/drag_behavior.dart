@@ -54,7 +54,7 @@ final class Relocate<T> extends QueueNotificationBehavior<T> {
       );
     }
     return Relocate._(
-      positions: positions,
+      positions: positions.toSet(),
       permanent: permanent,
       springPhysics: springPhysics,
     );
@@ -84,7 +84,6 @@ final class Dismiss<T> extends QueueNotificationBehavior<T> {
     this.showUnderlay = true,
     this.dismissIcon,
     this.dismissColor,
-    @Deprecated('Use egress instead. Will be removed in 0.8.0.') this.zones,
   });
 
   /// The directional egress policy that determines the trajectories and
@@ -125,17 +124,8 @@ final class Dismiss<T> extends QueueNotificationBehavior<T> {
   /// the ambient theme's error color is used.
   final Color? dismissColor;
 
-  /// The legacy zones where the notification can be dismissed.
-  @Deprecated('Use egress instead. Will be removed in 0.8.0.')
-  final DismissZone? zones;
-
-  /// Resolves the effective egress policy, preserving backward compatibility
-  /// with legacy [zones] if explicitly passed.
-  DismissEgress get effectiveEgress => switch (zones) {
-        DismissZone.sideEdges => const DismissEgress.horizontal(),
-        DismissZone.naturalDirection => const DismissEgress.natural(),
-        null => egress,
-      };
+  /// Resolves the effective egress policy for this dismiss behavior.
+  DismissEgress get effectiveEgress => egress;
 }
 
 /// Reorders the notification within its current queue.
@@ -150,6 +140,8 @@ final class Reorder<T> extends QueueNotificationBehavior<T> {
   });
 }
 
+/// Reorders within the current queue or relocates to remote queue positions
+/// with fine-grained slot insertion.
 final class ReorderAndRelocate<T> extends QueueNotificationBehavior<T> {
   const ReorderAndRelocate._({
     required this.positions,
@@ -174,7 +166,7 @@ final class ReorderAndRelocate<T> extends QueueNotificationBehavior<T> {
       );
     }
     return ReorderAndRelocate._(
-      positions: positions,
+      positions: positions.toSet(),
       permanent: permanent,
       escapeThresholdInPixels: escapeThresholdInPixels,
       springPhysics: springPhysics,

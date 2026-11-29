@@ -351,13 +351,10 @@ void main() {
       });
     });
 
-    group('Backward Compatibility with Dismiss.zones', () {
-      test('resolves effectiveEgress from legacy zones', () {
-        const dismissWithSide = Dismiss(zones: DismissZone.sideEdges);
-        expect(dismissWithSide.effectiveEgress, isA<DismissEgressHorizontal>());
-
-        const dismissWithNatural = Dismiss(zones: DismissZone.naturalDirection);
-        expect(dismissWithNatural.effectiveEgress, isA<DismissEgressNatural>());
+    group('effectiveEgress resolution', () {
+      test('resolves effectiveEgress from configured egress', () {
+        const defaultDismiss = Dismiss();
+        expect(defaultDismiss.effectiveEgress, isA<DismissEgressHorizontal>());
 
         const modernDismiss = Dismiss(egress: DismissEgressOutward());
         expect(modernDismiss.effectiveEgress, isA<DismissEgressOutward>());

@@ -174,25 +174,22 @@ restores the card to its original home slot and resumes its timer smoothly.
 
 ---
 
-## 5. Card Actions & Retention (`Pin`, `Snooze`, `CustomAction`)
+## 5. Card Actions & Retention (`Pin`, `Snooze`, Actions)
 
 Retention actions prevent notifications from expiring or temporarily park them
 for later review.
 
-### 5.1. Experimental Drag-to-Action (`@experimental`)
-In early iterations, FNQ explored triggering retention via full-screen drag
-behaviors (`Pin()`, `Snooze()`, `CustomAction()`). While functional, dragging an
-entire notification card across the screen solely to pin or snooze it is an
-unnatural interaction pattern for desktop and mobile users.
+### 5.1. Legacy Edge-Drag Removal (v0.8.0)
+In early iterations, FNQ explored triggering retention via full-screen edge-drag
+behaviors (`Pin()`, `Snooze()`, `CustomAction()`). Those full-card drag intents
+were removed in `v0.8.0-dev` to eliminate gesture collisions with directional
+dismissal (`Dismiss`) and spatial dragging (`Reorder` / `Relocate`).
 
-### 5.2. Evolution into a Dedicated Action Framework (v0.8.x)
-In upcoming iterations, retention actions are evolving into a dedicated,
-ergonomic card action model:
-1. **Quick Action Pills & Header Controls**:
-   Explicit icons on the card allowing one-tap pinning, snoozing, or custom
-   callbacks.
-2. **Desktop Context Menu (Right-Click)**:
-   Already supported via FNQ's desktop context menu engine (`v0.6.1`).
-3. **Partial Swipe-Reveal Actions**:
-   Dragging a short distance reveals action underlays (such as a snooze clock or
-   pin icon) without requiring full screen traversal.
+### 5.2. Card Actions & Desktop Surfaces
+Retention and action triggers live in non-colliding card and controller surfaces:
+1. **Desktop Context Menu (Right-Click)**:
+   Built-in right-click / `Shift + F10` menu exposing Pin and Snooze.
+2. **Programmatic Controller & Shortcuts**:
+   `controller.pinById()`, `controller.snoozeById()`, plus keyboard shortcuts.
+3. **Action Model (R-05 In Design)**:
+   Expanding `NotificationAction` into a declarative sealed hierarchy.

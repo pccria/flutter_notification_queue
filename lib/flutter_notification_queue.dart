@@ -32,12 +32,7 @@ export 'src/enums/enums.dart';
 export 'src/models/offset_pair.dart';
 export 'src/notification/notification.dart'
     hide
-        CustomActionFeedbackOverlay,
-        CustomActionGesturePlugin,
-        CustomActionTargets,
-        DismissFeedbackOverlay,
         DismissGesturePlugin,
-        DismissalTargets,
         DragStartData,
         DraggableTransitions,
         DraggableTransitionsState,
@@ -53,16 +48,15 @@ export 'src/notification/notification.dart'
         GestureSettling,
         GestureState,
         GestureStateMachine,
-        IntentFeedbackOverlay,
-        IntentTargets,
         LiftedFeedback,
         NotificationActionType,
+        NotificationCardActions,
+        NotificationCardHeader,
+        NotificationProgressBar,
+        NotificationSwipeDismissible,
         NotificationTimerScope,
         NotificationWidget,
         NotificationWidgetState,
-        PinFeedbackOverlay,
-        PinGesturePlugin,
-        PinTargets,
         QueueNotificationBehaviorResolver,
         RelocateGesturePlugin,
         RelocationTargets,
@@ -70,9 +64,7 @@ export 'src/notification/notification.dart'
         ReorderPlaceholder,
         ReorderRelocateGesturePlugin,
         ReorderTargets,
-        SnoozeFeedbackOverlay,
-        SnoozeGesturePlugin,
-        SnoozeTargets;
+        SpatialMovementGesturePlugin;
 export 'src/notification/theme/theme.dart';
 export 'src/notification_channel/notification_channel.dart';
 export 'src/notification_queue/group_count_behavior.dart';
