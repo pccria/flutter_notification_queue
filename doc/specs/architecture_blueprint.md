@@ -1019,9 +1019,11 @@ The major evolutionary phases across FNQ's history and active exploration:
      even though it has zero active `lib/` callers after the edge-drag purge,
      preserving verified screen-edge hit/hysteresis math for potential future
      edge-anchored UI features.
-  5. **Card Actions (`R-05`, In Design)**: With drag-to-pin/snooze retired to
-     eliminate gesture collision with `Dismiss`, expanding `NotificationAction`
-     into a declarative `sealed class` model is under design.
+  5. **Sealed Card Actions (`R-05`, Completed)**: With drag-to-pin/snooze
+     retired to eliminate gesture collision with `Dismiss`, implemented the
+     sealed `NotificationAction` hierarchy (`Button`, `Pin`, `Snooze`, `Reply`),
+     `NotificationChannel.defaultActions` cascade, and inline footer UX powered
+     by `TimerPauseReason.action`.
 
 ### Native Multi-Window & 1:N Multi-View Coordination: v0.9.x+ (Exploratory)
 - **Architectural Shift**: First-class multi-view orchestration.

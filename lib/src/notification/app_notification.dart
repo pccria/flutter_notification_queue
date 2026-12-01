@@ -62,7 +62,7 @@ class AppNotification {
     this.dismissDuration,
     this.permanent = false,
     this.builder,
-    this.action,
+    this.actions,
     this.contextMenuBuilder,
   });
 
@@ -132,8 +132,11 @@ class AppNotification {
   /// Custom builder for customizing the card indicator or stack appearance.
   final NotificationBuilder? builder;
 
-  /// Action button or tap callback configuration attached to the card.
-  final NotificationAction? action;
+  /// Interactive actions displayed in the notification footer.
+  ///
+  /// When `null` (default), inherits [NotificationChannel.defaultActions].
+  /// Pass `const []` to suppress channel defaults for this notification.
+  final List<NotificationAction>? actions;
 
   /// Optional builder for a custom context menu (right-click / Shift+F10).
   ///
@@ -155,7 +158,7 @@ class AppNotification {
         channelName: channelName,
         title: title,
         position: targetPosition,
-        action: action,
+        actions: actions,
         tapBehavior: tapBehavior,
         icon: icon,
         accentColor: accentColor,
@@ -183,7 +186,7 @@ class AppNotification {
     final Duration? dismissDuration,
     final bool? permanent,
     final NotificationBuilder? builder,
-    final NotificationAction? action,
+    final List<NotificationAction>? actions,
     final NotificationContextMenuBuilder? contextMenuBuilder,
   }) =>
       AppNotification(
@@ -199,7 +202,7 @@ class AppNotification {
         dismissDuration: dismissDuration ?? this.dismissDuration,
         permanent: permanent ?? this.permanent,
         builder: builder ?? this.builder,
-        action: action ?? this.action,
+        actions: actions ?? this.actions,
         contextMenuBuilder: contextMenuBuilder ?? this.contextMenuBuilder,
       );
 

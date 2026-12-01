@@ -674,7 +674,7 @@ void main() {
   });
 
   group('CodeGenerator - Draft & Dispatch Payloads', () {
-    test('emits NotificationAction.button for button actionStyle', () {
+    test('emits Button for button actionStyle', () {
       const draft = NotificationDraft(
         actionStyle: NotificationActionStyle.button,
         actionLabel: 'UNDO',
@@ -685,9 +685,39 @@ void main() {
         scope: CodeSnippetScope.dispatchOnly,
       );
 
-      expect(code, contains('action: NotificationAction.button('));
+      expect(code, contains('actions: ['));
+      expect(code, contains('Button('));
       expect(code, contains("label: 'UNDO',"));
       expect(code, contains('onPressed: () {},'));
+    });
+
+    test('emits Pin, Snooze, Reply, and multiAction snippets', () {
+      final pinCode = generateCode(
+        setup: const StudioSetup(queues: {}, channels: {}),
+        draft:
+            const NotificationDraft(actionStyle: NotificationActionStyle.pin),
+        scope: CodeSnippetScope.dispatchOnly,
+      );
+      expect(pinCode, contains('actions: const [Pin()],'));
+
+      final snoozePresetsCode = generateCode(
+        setup: const StudioSetup(queues: {}, channels: {}),
+        draft: const NotificationDraft(
+          actionStyle: NotificationActionStyle.snoozePresets,
+        ),
+        scope: CodeSnippetScope.dispatchOnly,
+      );
+      expect(snoozePresetsCode, contains('Snooze('));
+      expect(snoozePresetsCode, contains('presets: ['));
+
+      final replyCode = generateCode(
+        setup: const StudioSetup(queues: {}, channels: {}),
+        draft: const NotificationDraft(
+          actionStyle: NotificationActionStyle.reply,
+        ),
+        scope: CodeSnippetScope.dispatchOnly,
+      );
+      expect(replyCode, contains('Reply(onSubmitted: (final text) {}),'));
     });
 
     test('emits TapToAct for onTap actionStyle', () {

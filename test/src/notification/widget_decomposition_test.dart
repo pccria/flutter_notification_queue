@@ -150,15 +150,18 @@ void main() {
 
   group('NotificationCardActions', () {
     testWidgets(
-      'renders nothing when action is null',
+      'renders nothing when actions list is empty',
       (final tester) async {
         await tester.pumpWidget(
           MaterialApp(
             home: Scaffold(
               body: NotificationCardActions(
-                action: null,
+                actions: const [],
+                isPinned: false,
                 foregroundColor: Colors.black,
                 onAction: (final _) {},
+                onSnoozeDuration: (final _, final __) {},
+                onReplySubmitted: (final _, final __) {},
               ),
             ),
           ),
@@ -169,32 +172,44 @@ void main() {
     );
 
     testWidgets(
-      'renders button action and fires callback on tap',
+      'renders button, pin, snooze actions and fires callbacks on tap',
       (final tester) async {
         NotificationAction? tappedAction;
-        final action = NotificationAction.button(
-          label: 'Action 1',
-          onPressed: () {},
-        );
+        final actions = [
+          Button(
+            label: 'Action 1',
+            onPressed: () {},
+          ),
+          const Pin(),
+          const Snooze(),
+        ];
 
         await tester.pumpWidget(
           MaterialApp(
             home: Scaffold(
               body: NotificationCardActions(
-                action: action,
+                actions: actions,
+                isPinned: false,
                 foregroundColor: Colors.black,
                 onAction: (final a) {
                   tappedAction = a;
                 },
+                onSnoozeDuration: (final _, final __) {},
+                onReplySubmitted: (final _, final __) {},
               ),
             ),
           ),
         );
 
         expect(find.text('Action 1'), findsOneWidget);
+        expect(find.text('Pin'), findsOneWidget);
+        expect(find.text('Snooze'), findsOneWidget);
 
         await tester.tap(find.text('Action 1'));
-        expect(tappedAction, equals(action));
+        expect(tappedAction, equals(actions[0]));
+
+        await tester.tap(find.text('Pin'));
+        expect(tappedAction, equals(actions[1]));
       },
     );
   });

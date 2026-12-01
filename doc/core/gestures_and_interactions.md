@@ -191,5 +191,9 @@ Retention and action triggers live in non-colliding card and controller surfaces
    Built-in right-click / `Shift + F10` menu exposing Pin and Snooze.
 2. **Programmatic Controller & Shortcuts**:
    `controller.pinById()`, `controller.snoozeById()`, plus keyboard shortcuts.
-3. **Action Model (R-05 In Design)**:
-   Expanding `NotificationAction` into a declarative sealed hierarchy.
+3. **Sealed Card Actions (`Button`, `Pin`, `Snooze`, `Reply`)**:
+   Footer action buttons, inline snooze presets, and inline reply composer
+   integrated with `NotificationChannel.defaultActions` cascade.
+4. **Desktop Context Menu (Right-Click)**:
+   Built-in right-click / `Shift + F10` menu exposing Pin and Snooze alongside
+   `Button` actions.

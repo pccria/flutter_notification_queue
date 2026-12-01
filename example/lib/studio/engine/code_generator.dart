@@ -181,17 +181,63 @@ void _writeDispatch(final StringBuffer buf, final NotificationDraft draft) {
     buf.writeln('    accentColor: const Color(0x$hex),');
   }
 
-  if (draft.actionStyle == NotificationActionStyle.button) {
-    buf
-      ..writeln('    action: NotificationAction.button(')
-      ..writeln("      label: '${draft.actionLabel}',")
-      ..writeln('      onPressed: () {},')
-      ..writeln('    ),');
-  } else if (draft.actionStyle == NotificationActionStyle.onTap) {
-    buf
-      ..writeln('    tapBehavior: TapToAct(')
-      ..writeln('      onTap: () {},')
-      ..writeln('    ),');
+  switch (draft.actionStyle) {
+    case NotificationActionStyle.none:
+      break;
+    case NotificationActionStyle.button:
+      buf
+        ..writeln('    actions: [')
+        ..writeln('      Button(')
+        ..writeln("        label: '${draft.actionLabel}',")
+        ..writeln('        onPressed: () {},')
+        ..writeln('      ),')
+        ..writeln('    ],');
+    case NotificationActionStyle.pin:
+      buf.writeln('    actions: const [Pin()],');
+    case NotificationActionStyle.snooze:
+      buf
+        ..writeln('    actions: const [')
+        ..writeln('      Snooze(')
+        ..writeln(
+          '        duration: '
+          'Duration(seconds: ${draft.snoozeDurationSeconds}),',
+        )
+        ..writeln('      ),')
+        ..writeln('    ],');
+    case NotificationActionStyle.snoozePresets:
+      buf
+        ..writeln('    actions: const [')
+        ..writeln('      Snooze(')
+        ..writeln('        presets: [')
+        ..writeln('          Duration(seconds: 5),')
+        ..writeln('          Duration(minutes: 5),')
+        ..writeln('          Duration(minutes: 15),')
+        ..writeln('        ],')
+        ..writeln('      ),')
+        ..writeln('    ],');
+    case NotificationActionStyle.reply:
+      buf
+        ..writeln('    actions: [')
+        ..writeln('      Reply(onSubmitted: (final text) {}),')
+        ..writeln('    ],');
+    case NotificationActionStyle.multiAction:
+      buf
+        ..writeln('    actions: [')
+        ..writeln('      Reply(onSubmitted: (final text) {}),')
+        ..writeln('      const Snooze(')
+        ..writeln('        presets: [')
+        ..writeln('          Duration(seconds: 5),')
+        ..writeln('          Duration(minutes: 5),')
+        ..writeln('          Duration(minutes: 15),')
+        ..writeln('        ],')
+        ..writeln('      ),')
+        ..writeln('      const Pin(),')
+        ..writeln('    ],');
+    case NotificationActionStyle.onTap:
+      buf
+        ..writeln('    tapBehavior: TapToAct(')
+        ..writeln('      onTap: () {},')
+        ..writeln('    ),');
   }
 
   if (draft.dismissSeconds != null) {

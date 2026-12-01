@@ -92,7 +92,8 @@ Immutable data payload intent.
 - `channelName`: Target channel identifier (e.g. `'info'`, `'success'`).
 - `priority`: Priority tier for triage preemption (`low`, `normal`, `high`,
   `critical`).
-- `action`: Interactive button action (`NotificationAction.button(...)`).
+- `actions`: Optional list of footer `NotificationAction`s (`Button`, `Pin`,
+  `Snooze`, `Reply`); inherits `NotificationChannel.defaultActions` when null.
 - `tapBehavior`: Primary card tap intent (`TapToDismiss`, `TapToAct`,
   `TapToExpand`, `TapDisabled`).
 - `duration`: Custom auto-dismiss duration overriding channel defaults.

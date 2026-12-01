@@ -159,6 +159,12 @@ class PreviewSection extends StatelessWidget {
           itemLabel: (final e) => switch (e) {
             NotificationActionStyle.none => 'NONE',
             NotificationActionStyle.button => 'BUTTON',
+            NotificationActionStyle.pin => 'PIN TOGGLE',
+            NotificationActionStyle.snooze => 'SNOOZE (INSTANT)',
+            NotificationActionStyle.snoozePresets => 'SNOOZE (INLINE PRESETS)',
+            NotificationActionStyle.reply => 'INLINE REPLY',
+            NotificationActionStyle.multiAction =>
+              'MULTI (REPLY + SNOOZE + PIN)',
             NotificationActionStyle.onTap => 'ON TAP (CARD)',
           },
           onChanged: (final v) => context
@@ -172,6 +178,19 @@ class PreviewSection extends StatelessWidget {
             initial: draft.actionLabel,
             onChanged: (final v) =>
                 context.read<NotificationBloc>().add(UpdateActionLabel(v)),
+          ),
+        ],
+        if (draft.actionStyle == NotificationActionStyle.snooze) ...[
+          const SizedBox(height: 12),
+          StudioSliderTile(
+            label: 'SNOOZE DURATION: ${draft.snoozeDurationSeconds}s',
+            value: draft.snoozeDurationSeconds.toDouble(),
+            min: 2,
+            max: 30,
+            divisions: 28,
+            onChanged: (final v) => context
+                .read<NotificationBloc>()
+                .add(UpdateSnoozeDurationSeconds(v.round())),
           ),
         ],
         if (draft.actionStyle == NotificationActionStyle.onTap)

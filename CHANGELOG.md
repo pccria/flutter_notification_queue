@@ -3,6 +3,12 @@
 ## [0.8.0-dev] - unreleased
 
 ### Architecture Modularization & Clean Code
+- **Sealed Card Actions Framework (`R-05`)**:
+  - Redesigned `NotificationAction` into an idiomatic Dart 3 `sealed class` hierarchy matching FNQ's direct naming style (`Button`, `Pin`, `Snooze`, `Reply`) with zero factory-alias duplication.
+  - Replaced single `AppNotification.action` with `List<NotificationAction>? actions`, paired with `NotificationChannel.defaultActions` for clean channel-to-notification cascade inheritance (pass `actions: const []` to suppress channel defaults).
+  - Implemented `NotificationActionEmphasis` (`standard`, `primary`, `destructive`) and `Button.dismissOnPressed` for non-destructive utilities like Copy or Retry.
+  - Built unified inline footer replacement inside `NotificationCardActions` for `Snooze(presets: [...])` duration chips and `Reply` inline text composition, automatically locking the dismiss countdown via `TimerPauseReason.action` and isolating typing shortcuts (`E`/`P`/`S`/`Backspace`) cleanly.
+  - Added dedicated test coverage in `test/src/notification/card_action_test.dart` and aligned Studio previews & code generation.
 - **Notification Card Subcomponent Decomposition (`R-08`)**:
   - Decomposed monolithic `NotificationWidgetState` into internal modular subcomponents (hidden from the public barrel):
     - `NotificationProgressBar`: Dismissal countdown progress indicator driven by an `Animation<double>?`, dynamically hidden on expansion.

@@ -574,12 +574,14 @@ void main() {
           AppNotification(
             message: 'Action test',
             permanent: true,
-            action: NotificationAction.button(
-              label: 'CONFIRM',
-              onPressed: () {
-                actionTriggered = true;
-              },
-            ),
+            actions: [
+              Button(
+                label: 'CONFIRM',
+                onPressed: () {
+                  actionTriggered = true;
+                },
+              ),
+            ],
           ),
         );
         await tester.pumpAndSettle();
@@ -859,13 +861,15 @@ void main() {
           AppNotification(
             message: 'Tab Space test',
             permanent: true,
-            action: NotificationAction.button(
-              label: 'TAP_ME',
-              focusNode: actionFocusNode,
-              onPressed: () {
-                actionTriggered = true;
-              },
-            ),
+            actions: [
+              Button(
+                label: 'TAP_ME',
+                focusNode: actionFocusNode,
+                onPressed: () {
+                  actionTriggered = true;
+                },
+              ),
+            ],
           ),
         );
         await tester.pumpAndSettle();

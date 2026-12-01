@@ -49,7 +49,6 @@ export 'src/notification/notification.dart'
         GestureState,
         GestureStateMachine,
         LiftedFeedback,
-        NotificationActionType,
         NotificationCardActions,
         NotificationCardHeader,
         NotificationProgressBar,

@@ -18,6 +18,9 @@ enum TimerPauseReason {
   /// The accessibility or context menu popup is currently open.
   contextMenu,
 
+  /// An inline card action (e.g. reply input or snooze picker) is active.
+  action,
+
   /// The notification is pinned.
   pinned,
 }

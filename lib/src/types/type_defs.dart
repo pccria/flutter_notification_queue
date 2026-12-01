@@ -8,7 +8,7 @@ import '../notification/notification.dart';
 typedef NotificationBuilder = Widget Function({
   String? title,
   String message,
-  NotificationAction? action,
+  List<NotificationAction> actions,
   Widget? icon,
   Color? backgroundColor,
   Color? foregroundColor,

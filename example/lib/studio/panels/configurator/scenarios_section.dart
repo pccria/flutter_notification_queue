@@ -89,10 +89,12 @@ final _scenarios = [
               'Manual intervention required.',
           channelName: 'error',
           dismissDuration: null, // permanent
-          action: NotificationAction.button(
-            label: 'DIAGNOSE',
-            onPressed: () => debugPrint('[Scenario] Diagnose tapped'),
-          ),
+          actions: [
+            Button(
+              label: 'DIAGNOSE',
+              onPressed: () => debugPrint('[Scenario] Diagnose tapped'),
+            ),
+          ],
         ),
         const AppNotification(
           title: 'High Memory Usage',
@@ -125,10 +127,12 @@ final _scenarios = [
             message: '"This is stunning, where was this taken?"',
             channelName: 'info',
             dismissDuration: const Duration(seconds: 4),
-            action: NotificationAction.button(
-              label: 'REPLY',
-              onPressed: () => debugPrint('[Scenario] Reply tapped'),
-            ),
+            actions: [
+              Reply(
+                onSubmitted: (final text) =>
+                    debugPrint('[Scenario] Replied: $text'),
+              ),
+            ],
           ),
           const AppNotification(
             title: '5 new followers',
@@ -155,10 +159,12 @@ final _scenarios = [
           message: '142 files synced to cloud. 2.3 GB transferred.',
           channelName: 'success',
           dismissDuration: const Duration(seconds: 6),
-          action: NotificationAction.button(
-            label: 'VIEW FILES',
-            onPressed: () => debugPrint('[Scenario] View Files tapped'),
-          ),
+          actions: [
+            Button(
+              label: 'VIEW FILES',
+              onPressed: () => debugPrint('[Scenario] View Files tapped'),
+            ),
+          ],
         ),
       );
     },
@@ -295,13 +301,15 @@ final _scenarios = [
             'It stays in place until explicitly dismissed or acknowledged.',
         channelName: 'error',
         permanent: true,
-        action: NotificationAction.button(
-          label: 'OK',
-          onPressed: () {
-            scope.dismiss(notification);
-            debugPrint('[Scenario] Sticky Alert OK tapped');
-          },
-        ),
+        actions: [
+          Button(
+            label: 'OK',
+            onPressed: () {
+              scope.dismiss(notification);
+              debugPrint('[Scenario] Sticky Alert OK tapped');
+            },
+          ),
+        ],
       );
       scope.show(notification);
     },
@@ -650,21 +658,22 @@ final _scenarios = [
     icon: Icons.snooze_rounded,
     color: const Color(0xFFFB7185),
     onFire: (final context) {
-      final scope = _ctrl(context);
-      late final AppNotification notification;
-      notification = AppNotification(
+      const notification = AppNotification(
         title: 'Meeting in 15 Minutes',
-        message: 'Product sync with mobile core team. Tap to snooze for 5s.',
+        message: 'Product sync with mobile core team. Pick a snooze preset.',
         channelName: 'info',
-        dismissDuration: const Duration(seconds: 25),
-        action: NotificationAction.button(
-          label: 'SNOOZE 5s',
-          onPressed: () {
-            scope.snooze(notification, const Duration(seconds: 5));
-          },
-        ),
+        dismissDuration: Duration(seconds: 25),
+        actions: [
+          Snooze(
+            presets: [
+              Duration(seconds: 5),
+              Duration(seconds: 15),
+              Duration(minutes: 1),
+            ],
+          ),
+        ],
       );
-      scope.show(notification);
+      _ctrl(context).show(notification);
     },
   ),
 
@@ -685,14 +694,16 @@ final _scenarios = [
         permanent: true,
         priority: NotificationPriority.critical,
         dismissDuration: null,
-        action: NotificationAction.button(
-          label: 'ACKNOWLEDGE & UNPIN',
-          onPressed: () {
-            scope
-              ..unpin(notification)
-              ..dismiss(notification);
-          },
-        ),
+        actions: [
+          Button(
+            label: 'ACKNOWLEDGE & UNPIN',
+            onPressed: () {
+              scope
+                ..unpin(notification)
+                ..dismiss(notification);
+            },
+          ),
+        ],
       );
       scope.show(notification);
     },

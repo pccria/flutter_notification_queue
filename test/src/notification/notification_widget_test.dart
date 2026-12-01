@@ -97,10 +97,12 @@ void main() {
       final notification = NotificationWidget(
         message: 'Action Test',
         channelName: 'test_channel',
-        action: NotificationAction.button(
-          label: 'Click Me',
-          onPressed: () => actionClicked = true,
-        ),
+        actions: [
+          Button(
+            label: 'Click Me',
+            onPressed: () => actionClicked = true,
+          ),
+        ],
         configuration: controller.configuration,
         coordinator: controller.coordinator,
       );

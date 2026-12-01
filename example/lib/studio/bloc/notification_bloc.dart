@@ -96,7 +96,16 @@ final class ResetDraft extends StudioNotificationEvent {
 // ── State ──
 
 /// What style of action to attach to the notification.
-enum NotificationActionStyle { none, button, onTap }
+enum NotificationActionStyle {
+  none,
+  button,
+  pin,
+  snooze,
+  snoozePresets,
+  reply,
+  multiAction,
+  onTap,
+}
 
 class NotificationDraft {
   const NotificationDraft({
@@ -280,18 +289,61 @@ class NotificationBloc
   ) {
     final draft = state;
 
-    // Build action
-    NotificationAction? action;
+    // Build footer actions
+    List<NotificationAction>? actions;
     TapBehavior? tapBehavior;
-    if (draft.actionStyle == NotificationActionStyle.button) {
-      action = NotificationAction.button(
-        label: draft.actionLabel,
-        onPressed: () => debugPrint('[NFQ Studio] Button tapped'),
-      );
-    } else if (draft.actionStyle == NotificationActionStyle.onTap) {
-      tapBehavior = TapToAct(
-        onTap: () => debugPrint('[NFQ Studio] Notification tapped'),
-      );
+    switch (draft.actionStyle) {
+      case NotificationActionStyle.none:
+        break;
+      case NotificationActionStyle.button:
+        actions = [
+          Button(
+            label: draft.actionLabel,
+            onPressed: () => debugPrint('[NFQ Studio] Button tapped'),
+          ),
+        ];
+      case NotificationActionStyle.pin:
+        actions = const [Pin()];
+      case NotificationActionStyle.snooze:
+        actions = [
+          Snooze(duration: Duration(seconds: draft.snoozeDurationSeconds)),
+        ];
+      case NotificationActionStyle.snoozePresets:
+        actions = const [
+          Snooze(
+            presets: [
+              Duration(seconds: 5),
+              Duration(minutes: 5),
+              Duration(minutes: 15),
+            ],
+          ),
+        ];
+      case NotificationActionStyle.reply:
+        actions = [
+          Reply(
+            onSubmitted: (final text) =>
+                debugPrint('[NFQ Studio] Reply submitted: $text'),
+          ),
+        ];
+      case NotificationActionStyle.multiAction:
+        actions = [
+          Reply(
+            onSubmitted: (final text) =>
+                debugPrint('[NFQ Studio] Reply submitted: $text'),
+          ),
+          const Snooze(
+            presets: [
+              Duration(seconds: 5),
+              Duration(minutes: 5),
+              Duration(minutes: 15),
+            ],
+          ),
+          const Pin(),
+        ];
+      case NotificationActionStyle.onTap:
+        tapBehavior = TapToAct(
+          onTap: () => debugPrint('[NFQ Studio] Notification tapped'),
+        );
     }
 
     // Fire notification via NotificationController with target routing
@@ -302,7 +354,7 @@ class NotificationBloc
       priority: draft.priority,
       permanent: draft.permanent,
       accentColor: draft.accentColorOverride,
-      action: action,
+      actions: actions,
       tapBehavior: tapBehavior,
       dismissDuration: draft.dismissSeconds != null
           ? Duration(seconds: draft.dismissSeconds!)

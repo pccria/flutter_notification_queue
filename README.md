@@ -127,10 +127,12 @@ NotificationScope.of(context).show(
     message: 'Unable to reach backend service. Retrying...',
     channelName: 'error',
     dismissDuration: null, // Stay until dismissed
-    action: NotificationAction.button(
-      label: 'RETRY',
-      onPressed: () => print('Retry clicked'),
-    ),
+    actions: [
+      Button(
+        label: 'RETRY',
+        onPressed: () => print('Retry clicked'),
+      ),
+    ],
   ),
 );
 
@@ -187,23 +189,29 @@ Widget buildTenantWorkspace(
 }
 ```
 
-### Custom Actions & Tap Behaviors
+### Card Actions & Tap Behaviors
 
-Configure how users interact with the card surface or action buttons:
+Attach declarative footer actions (`Button`, `Pin`, `Snooze`, `Reply`) or configure surface taps:
 
 ```dart
-// Button Action
+// Multi-action card with inline Reply, Snooze presets, Pin, and Button
 AppNotification(
-  title: 'New Message',
-  message: 'Sarah sent you a message.',
+  title: 'New Message from Sarah',
+  message: 'Are we ready to tag the release?',
   channelName: 'info',
-  action: NotificationAction.button(
-    label: 'REPLY',
-    onPressed: () => openChat(),
-  ),
+  actions: [
+    Reply(onSubmitted: (text) => sendReply(text)),
+    const Snooze(presets: [Duration(minutes: 5), Duration(minutes: 15)]),
+    const Pin(),
+    Button(
+      label: 'Copy ID',
+      dismissOnPressed: false,
+      onPressed: () => copyId(),
+    ),
+  ],
 );
 
-// Tap-To-Act (Entire card surface is tapable)
+// Tap-To-Act (Entire card surface is tappable)
 AppNotification(
   title: 'Security Alert',
   message: 'Unrecognized login attempt. Tap to review.',
@@ -240,10 +248,12 @@ AppNotification(
   message: 'System requires immediate attention.',
   channelName: 'error',
   permanent: true,
-  action: NotificationAction.button(
-    label: 'ACKNOWLEDGE',
-    onPressed: () => handleAlert(),
-  ),
+  actions: [
+    Button(
+      label: 'ACKNOWLEDGE',
+      onPressed: () => handleAlert(),
+    ),
+  ],
 );
 ```
 

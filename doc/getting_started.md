@@ -146,12 +146,14 @@ controller.show(
     title: 'Update Available',
     message: 'Version 2.0 is ready for download.',
     channelName: 'info',
-    action: NotificationAction.button(
-      label: 'Update Now',
-      onPressed: () {
-        print('User tapped Update Now');
-      },
-    ),
+    actions: [
+      Button(
+        label: 'Update Now',
+        onPressed: () {
+          print('User tapped Update Now');
+        },
+      ),
+    ],
   ),
 );
 ```

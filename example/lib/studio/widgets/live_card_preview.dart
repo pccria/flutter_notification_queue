@@ -627,32 +627,46 @@ class _CardCanvas extends StatelessWidget {
                 ),
           ),
 
-          // Action Button (if configured)
-          if (draft.actionStyle == NotificationActionStyle.button) ...[
+          // Action Buttons (if configured)
+          if (draft.actionStyle != NotificationActionStyle.none &&
+              draft.actionStyle != NotificationActionStyle.onTap) ...[
             const SizedBox(height: 10),
             Align(
               alignment: Alignment.centerRight,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: theme.foregroundColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(
-                    color: theme.foregroundColor.withValues(alpha: 0.3),
-                  ),
-                ),
-                child: Text(
-                  draft.actionLabel.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.5,
-                    color: theme.foregroundColor,
-                  ),
-                ),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                alignment: WrapAlignment.end,
+                children: [
+                  if (draft.actionStyle == NotificationActionStyle.button)
+                    _PreviewActionChip(
+                      label: draft.actionLabel.toUpperCase(),
+                      foregroundColor: theme.foregroundColor,
+                    ),
+                  if (draft.actionStyle == NotificationActionStyle.reply ||
+                      draft.actionStyle == NotificationActionStyle.multiAction)
+                    _PreviewActionChip(
+                      label: 'REPLY',
+                      icon: Icons.reply_rounded,
+                      foregroundColor: theme.foregroundColor,
+                    ),
+                  if (draft.actionStyle == NotificationActionStyle.snooze ||
+                      draft.actionStyle ==
+                          NotificationActionStyle.snoozePresets ||
+                      draft.actionStyle == NotificationActionStyle.multiAction)
+                    _PreviewActionChip(
+                      label: 'SNOOZE',
+                      icon: Icons.snooze_rounded,
+                      foregroundColor: theme.foregroundColor,
+                    ),
+                  if (draft.actionStyle == NotificationActionStyle.pin ||
+                      draft.actionStyle == NotificationActionStyle.multiAction)
+                    _PreviewActionChip(
+                      label: 'PIN',
+                      icon: Icons.push_pin_outlined,
+                      foregroundColor: theme.foregroundColor,
+                    ),
+                ],
               ),
             ),
           ],
@@ -791,4 +805,46 @@ class _PriorityBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PreviewActionChip extends StatelessWidget {
+  const _PreviewActionChip({
+    required this.label,
+    required this.foregroundColor,
+    this.icon,
+  });
+
+  final String label;
+  final Color foregroundColor;
+  final IconData? icon;
+
+  @override
+  Widget build(final BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: foregroundColor.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: foregroundColor.withValues(alpha: 0.3),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 11, color: foregroundColor),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.5,
+                color: foregroundColor,
+              ),
+            ),
+          ],
+        ),
+      );
 }

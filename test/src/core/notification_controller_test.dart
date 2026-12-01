@@ -144,7 +144,7 @@ class _FakeNotificationScopeState implements NotificationScopeState {
     final String? message,
     final String? title,
     final Widget? icon,
-    final NotificationAction? action,
+    final List<NotificationAction>? actions,
     final NotificationPriority? priority,
     final Color? color,
     final Color? backgroundColor,

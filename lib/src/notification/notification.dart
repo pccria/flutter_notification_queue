@@ -16,6 +16,7 @@ import '../notification_queue/notification_queue.dart';
 import '../types/type_defs.dart';
 import '../utils/utils.dart';
 import 'interaction/widgets/widgets.dart';
+import 'notification_action.dart';
 import 'theme/theme.dart';
 
 export 'interaction/drag_gesture_context.dart';
@@ -25,10 +26,10 @@ export 'interaction/overlays/overlays.dart';
 export 'interaction/plugins/plugins.dart';
 export 'interaction/widgets/widgets.dart';
 export 'interaction/zones/zones.dart';
+export 'notification_action.dart';
 export 'theme/theme.dart';
 
 part 'app_notification.dart';
-part 'notification_action.dart';
 part 'notification_card_actions.dart';
 part 'notification_card_header.dart';
 part 'notification_progress_bar.dart';
@@ -72,7 +73,7 @@ class NotificationWidget extends StatefulWidget
     final String channelName = 'default',
     final String? title,
     final QueuePosition? position,
-    final NotificationAction? action,
+    final List<NotificationAction>? actions,
     final TapBehavior? tapBehavior,
     final DragBehavior? dragBehavior,
     final LongPressDragBehavior? longPressDragBehavior,
@@ -116,6 +117,7 @@ class NotificationWidget extends StatefulWidget
     // permanent: true forces null dismiss duration regardless of channel
     // default, allowing a single notification to opt out of auto-dismiss.
     final resolvedDismissDuration = permanent ? null : dismissDuration;
+    final resolvedActions = actions ?? resolveChannel.defaultActions;
 
     return NotificationWidget._(
       id: resolvedId,
@@ -125,7 +127,7 @@ class NotificationWidget extends StatefulWidget
       channel: resolveChannel,
       queue: resolvedQueue,
       title: title,
-      action: action,
+      actions: resolvedActions,
       tapBehavior: tapBehavior,
       dragBehavior: dragBehavior,
       longPressDragBehavior: longPressDragBehavior,
@@ -153,7 +155,7 @@ class NotificationWidget extends StatefulWidget
     required this.channelName,
     required this.channel,
     this.title,
-    this.action,
+    this.actions = const [],
     this.icon,
     this.color,
     this.foregroundColor,
@@ -236,9 +238,8 @@ class NotificationWidget extends StatefulWidget
   /// Notification message Text
   final String message;
 
-  /// Optional [NotificationAction] provides notification with an action
-  /// callback.
-  final NotificationAction? action;
+  /// Footer actions attached to this notification.
+  final List<NotificationAction> actions;
 
   /// Per-notification override for the tap behavior.
   ///
@@ -358,7 +359,7 @@ class NotificationWidget extends StatefulWidget
         dismissDuration: dismissDuration,
         permanent: permanent,
         builder: builder,
-        action: action,
+        actions: actions,
         contextMenuBuilder: contextMenuBuilder,
       );
 
@@ -389,7 +390,7 @@ class NotificationWidget extends StatefulWidget
       ' channel: $channelName,'
       ' title: $title,'
       ' message: $message,'
-      ' action: $action,'
+      ' actions: $actions,'
       ' icon: $icon,'
       ' backgroundColor: $backgroundColor,'
       ' color: $color,'
@@ -411,7 +412,7 @@ class NotificationWidget extends StatefulWidget
         channelName: channelName,
         channel: channel,
         title: title,
-        action: action,
+        actions: actions,
         tapBehavior: tapBehavior,
         dragBehavior: dragBehavior,
         longPressDragBehavior: longPressDragBehavior,
@@ -442,7 +443,7 @@ class NotificationWidget extends StatefulWidget
         channelName: channelName,
         channel: channel,
         title: title,
-        action: action,
+        actions: actions,
         tapBehavior: tapBehavior,
         dragBehavior: dragBehavior,
         longPressDragBehavior: longPressDragBehavior,
@@ -469,7 +470,7 @@ class NotificationWidget extends StatefulWidget
     final String? message,
     final String? title,
     final Widget? icon,
-    final NotificationAction? action,
+    final List<NotificationAction>? actions,
     final NotificationPriority? priority,
     final Color? color,
     final Color? backgroundColor,
@@ -490,7 +491,7 @@ class NotificationWidget extends StatefulWidget
       channelName: channelName,
       channel: channel,
       title: title ?? this.title,
-      action: action ?? this.action,
+      actions: actions ?? this.actions,
       tapBehavior: tapBehavior,
       dragBehavior: dragBehavior,
       longPressDragBehavior: longPressDragBehavior,
@@ -518,7 +519,7 @@ class NotificationWidget extends StatefulWidget
         message: message,
         title: title,
         channelName: channelName,
-        action: action,
+        actions: actions,
         tapBehavior: tapBehavior,
         icon: icon,
         accentColor: accentColor,
@@ -553,9 +554,7 @@ class NotificationWidgetState extends State<NotificationWidget>
 
   bool get hasTitle => widget.title != null;
 
-  bool get hasButtonAction =>
-      widget.action != null &&
-      widget.action!.type == NotificationActionType.button;
+  bool get hasButtonAction => widget.actions.whereType<Button>().isNotEmpty;
 
   /// Resolves the effective tap behavior for this notification.
   ///
@@ -928,6 +927,10 @@ class NotificationWidgetState extends State<NotificationWidget>
       return KeyEventResult.ignored;
     }
 
+    if (_pauseReasons.contains(TimerPauseReason.action)) {
+      return KeyEventResult.ignored;
+    }
+
     if (isContextMenuOpen) {
       if (event.logicalKey == LogicalKeyboardKey.escape) {
         _dismissContextMenu?.call();
@@ -1031,8 +1034,9 @@ class NotificationWidgetState extends State<NotificationWidget>
         !isShift &&
         (event.logicalKey == LogicalKeyboardKey.enter ||
             event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
-      if (widget.action != null) {
-        _handleAction(widget.action!);
+      final primaryButton = widget.actions.whereType<Button>().firstOrNull;
+      if (primaryButton != null) {
+        _handleAction(primaryButton);
         return KeyEventResult.handled;
       }
 
@@ -1362,14 +1366,14 @@ class NotificationWidgetState extends State<NotificationWidget>
             ],
           ),
         ),
-        if (widget.action != null && widget.action!.label != null)
+        for (final button in widget.actions.whereType<Button>())
           PopupMenuItem<void>(
-            onTap: () => _handleAction(widget.action!),
+            onTap: () => _handleAction(button),
             child: Row(
               children: [
                 const Icon(Icons.touch_app_rounded, size: 18),
                 const SizedBox(width: 8),
-                Text(widget.action!.label!),
+                Text(button.label),
               ],
             ),
           ),
@@ -1428,10 +1432,11 @@ class NotificationWidgetState extends State<NotificationWidget>
               const Duration(seconds: 10);
           coordinator.snoozeById(widget.id, snoozeDuration);
         },
-        if (widget.action != null && widget.action!.label != null)
-          CustomSemanticsAction(label: widget.action!.label!): () {
-            _handleAction(widget.action!);
-          },
+        for (final act in widget.actions)
+          if (act is Button)
+            CustomSemanticsAction(label: act.label): () {
+              _handleAction(act);
+            },
       },
       child: Focus(
         focusNode: _focusNode,
@@ -1622,9 +1627,19 @@ class NotificationWidgetState extends State<NotificationWidget>
                                 ),
                               ),
                               NotificationCardActions(
-                                action: widget.action,
+                                actions: widget.actions,
+                                isPinned: widget.isPinned,
                                 foregroundColor: theme.foregroundColor,
                                 onAction: _handleAction,
+                                onSnoozeDuration: _handleSnoozeDuration,
+                                onReplySubmitted: _handleReplySubmitted,
+                                onInlineActiveChanged: ({
+                                  required final active,
+                                }) =>
+                                    _setPauseReason(
+                                  TimerPauseReason.action,
+                                  active,
+                                ),
                                 actionTextStyle: theme.actionTextStyle,
                               ),
                               NotificationProgressBar(
@@ -1665,8 +1680,42 @@ class NotificationWidgetState extends State<NotificationWidget>
       );
 
   void _handleAction(final NotificationAction action) {
-    action.onPressed();
-    dismiss(reason: DismissReason.userTap);
+    switch (action) {
+      case Button(:final onPressed, :final dismissOnPressed):
+        onPressed();
+        if (dismissOnPressed) {
+          dismiss(reason: DismissReason.userTap);
+        }
+      case Pin(:final onPressed):
+        if (widget.isPinned) {
+          coordinator.unpinWidget(widget);
+        } else {
+          coordinator.pinWidget(widget);
+        }
+        onPressed?.call();
+      case Snooze(:final duration, :final onSnoozed):
+        final effectiveDuration = duration ??
+            widget.dismissDuration ??
+            widget.channel.defaultDismissDuration ??
+            const Duration(seconds: 10);
+        coordinator.snoozeWidget(widget, effectiveDuration);
+        onSnoozed?.call(effectiveDuration);
+      case Reply():
+        // Handled via inline composer in NotificationCardActions.
+        break;
+    }
+  }
+
+  void _handleSnoozeDuration(final Snooze action, final Duration duration) {
+    coordinator.snoozeWidget(widget, duration);
+    action.onSnoozed?.call(duration);
+  }
+
+  void _handleReplySubmitted(final Reply action, final String text) {
+    action.onSubmitted(text);
+    if (action.dismissOnSubmit) {
+      dismiss(reason: DismissReason.userTap);
+    }
   }
 }
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:meta/meta.dart';
 
 import '../enums/enums.dart';
+import '../notification/notification_action.dart';
 import '../notification/theme/notification_theme_data.dart';
 
 const infoColor = Color(0xFF51B4F9);
@@ -25,6 +26,7 @@ class NotificationChannel {
     final bool vibrate = false,
     final NotificationPriority defaultPriority = NotificationPriority.normal,
     final NotificationThemeData? theme,
+    final List<NotificationAction> defaultActions = const [],
   }) =>
       NotificationChannel(
         name: 'default',
@@ -39,6 +41,7 @@ class NotificationChannel {
         vibrate: vibrate,
         defaultPriority: defaultPriority,
         theme: theme,
+        defaultActions: defaultActions,
       );
 
   factory NotificationChannel.successChannel({
@@ -53,6 +56,7 @@ class NotificationChannel {
     final bool vibrate = false,
     final NotificationPriority defaultPriority = NotificationPriority.normal,
     final NotificationThemeData? theme,
+    final List<NotificationAction> defaultActions = const [],
   }) =>
       NotificationChannel(
         name: 'success',
@@ -67,6 +71,7 @@ class NotificationChannel {
         vibrate: vibrate,
         defaultPriority: defaultPriority,
         theme: theme,
+        defaultActions: defaultActions,
       );
 
   factory NotificationChannel.infoChannel({
@@ -81,6 +86,7 @@ class NotificationChannel {
     final bool vibrate = false,
     final NotificationPriority defaultPriority = NotificationPriority.low,
     final NotificationThemeData? theme,
+    final List<NotificationAction> defaultActions = const [],
   }) =>
       NotificationChannel(
         name: 'info',
@@ -95,6 +101,7 @@ class NotificationChannel {
         vibrate: vibrate,
         defaultPriority: defaultPriority,
         theme: theme,
+        defaultActions: defaultActions,
       );
 
   factory NotificationChannel.errorChannel({
@@ -109,6 +116,7 @@ class NotificationChannel {
     final bool vibrate = false,
     final NotificationPriority defaultPriority = NotificationPriority.high,
     final NotificationThemeData? theme,
+    final List<NotificationAction> defaultActions = const [],
   }) =>
       NotificationChannel(
         name: 'error',
@@ -123,6 +131,7 @@ class NotificationChannel {
         vibrate: vibrate,
         defaultPriority: defaultPriority,
         theme: theme,
+        defaultActions: defaultActions,
       );
 
   factory NotificationChannel.warningChannel({
@@ -137,6 +146,7 @@ class NotificationChannel {
     final bool vibrate = false,
     final NotificationPriority defaultPriority = NotificationPriority.normal,
     final NotificationThemeData? theme,
+    final List<NotificationAction> defaultActions = const [],
   }) =>
       NotificationChannel(
         name: 'warning',
@@ -151,6 +161,7 @@ class NotificationChannel {
         vibrate: vibrate,
         defaultPriority: defaultPriority,
         theme: theme,
+        defaultActions: defaultActions,
       );
   const NotificationChannel({
     required this.name,
@@ -165,6 +176,7 @@ class NotificationChannel {
     this.defaultIcon,
     this.defaultDismissDuration,
     this.defaultPriority = NotificationPriority.normal,
+    this.defaultActions = const [],
   });
 
   /// Channel Name
@@ -287,6 +299,10 @@ class NotificationChannel {
   /// Default channel Icon
   final Widget? defaultIcon;
 
+  /// Default actions inherited by notifications routed through this channel
+  /// when they do not explicitly specify `actions`.
+  final List<NotificationAction> defaultActions;
+
   /// Creates a copy of this [NotificationChannel] with the given fields
   /// replaced.
   NotificationChannel copyWith({
@@ -302,6 +318,7 @@ class NotificationChannel {
     final Widget? defaultIcon,
     final Duration? defaultDismissDuration,
     final NotificationPriority? defaultPriority,
+    final List<NotificationAction>? defaultActions,
   }) =>
       NotificationChannel(
         name: name ?? this.name,
@@ -319,6 +336,7 @@ class NotificationChannel {
         defaultDismissDuration:
             defaultDismissDuration ?? this.defaultDismissDuration,
         defaultPriority: defaultPriority ?? this.defaultPriority,
+        defaultActions: defaultActions ?? this.defaultActions,
       );
 
   @override

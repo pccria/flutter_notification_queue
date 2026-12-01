@@ -108,10 +108,12 @@ void main() {
             message: 'Checking hit tests',
             channelName: 'default',
             dismissDuration: const Duration(seconds: 10),
-            action: NotificationAction.button(
-              label: 'CLICK ME',
-              onPressed: () => notifActionTapped = true,
-            ),
+            actions: [
+              Button(
+                label: 'CLICK ME',
+                onPressed: () => notifActionTapped = true,
+              ),
+            ],
           ),
         );
         await tester.pump();

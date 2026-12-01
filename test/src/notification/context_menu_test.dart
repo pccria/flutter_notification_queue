@@ -207,12 +207,14 @@ void main() {
           AppNotification(
             id: 'test-action',
             message: 'Has action',
-            action: NotificationAction.button(
-              label: 'Undo Action',
-              onPressed: () {
-                actionInvoked = true;
-              },
-            ),
+            actions: [
+              Button(
+                label: 'Undo Action',
+                onPressed: () {
+                  actionInvoked = true;
+                },
+              ),
+            ],
           ),
         );
         await tester.pumpAndSettle();
