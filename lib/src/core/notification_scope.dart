@@ -16,6 +16,8 @@ part of 'core.dart';
 /// );
 /// ```
 class NotificationScope extends StatefulWidget {
+  /// Creates a [NotificationScope] binding [controller] to the subtree under
+  /// [child].
   const NotificationScope({
     required this.controller,
     required this.child,
@@ -106,7 +108,9 @@ class _NotificationScopeState extends State<NotificationScope> {
     }
 
     if (event.logicalKey == LogicalKeyboardKey.escape &&
-        _coordinator.isNotificationFocused) {
+        !HardwareKeyboard.instance.isShiftPressed &&
+        _coordinator.isNotificationFocused &&
+        !_coordinator.isFocusedNotificationInteracting) {
       _handleGlobalEscape();
       return true;
     }

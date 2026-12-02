@@ -11,17 +11,19 @@ A `NotificationQueue` is an immutable configuration value object that defines:
 - **Position**: Spatial anchor on the screen (`QueuePosition`).
 - **Drag Behavior**: Interaction intent (`Dismiss`, `Reorder`, `Relocate`,
   `ReorderAndRelocate`, `Disabled`).
-- **Permanent Relocation**: Redirection target (`QueuePosition?`) routing all
-  incoming and pending notifications to another queue.
-- **Transition**: Entrance and exit animation strategy (`Slide`, `Scale`,
-  `Fade`, `Custom`).
+- **Tap Behavior**: Card surface tap behavior (`TapToDismiss`, `TapToAct`,
+  `TapToExpand`, `TapDisabled`).
+- **Transition**: Entrance and exit animation strategy
+  (`SlideTransitionStrategy`, `ScaleTransitionStrategy`,
+  `FadeTransitionStrategy`, `BuilderTransitionStrategy`).
 - **Close Button**: Visibility strategy (`AlwaysVisible`, `VisibleOnHover`,
   `Hidden`).
 - **Style**: Visual layout template (`FilledQueueStyle`, `OutlinedQueueStyle`,
   `FlatQueueStyle`).
 - **Grouping**: Deck aggregation rules (`QueueGroupingBehavior`).
-- **Constraints**: Maximum stack size (`maxStackSize`), capacity strategy
-  (`overflowStrategy`), margins, and spacing.
+- **Constraints**: Maximum stack size (`maxStackSize`), pending backlog cap
+  (`maxPendingSize`), overflow strategy (`overflowStrategy`), `maxWidth`,
+  `margin`, and `spacing`.
 
 ---
 
@@ -35,14 +37,19 @@ The `QueuePosition` enum defines 8 spatial anchor points on screen:
 
 ## 2. Permanent Queue Relocation
 
-Queues can define a `permanentRelocation` destination. When configured, any
-notification targeting this queue—or waiting in its pending backlog—is
-automatically rerouted to the destination queue:
+Queues can be permanently redirected at runtime via `Relocate.to(...,
+permanent: true)`, `ReorderAndRelocate.to(..., permanent: true)`, or
+`controller.relocateQueue(...)`. When enabled, active sibling cards migrate and
+any future notification targeting that queue is automatically delivered to the
+destination queue:
 
 ```dart
 NotificationQueue(
   position: QueuePosition.topCenter,
-  permanentRelocation: QueuePosition.topRight,
+  dragBehavior: Relocate.to(
+    const {QueuePosition.topRight},
+    permanent: true,
+  ),
 );
 ```
 
@@ -98,19 +105,18 @@ NotificationQueue(
 #### Egress Strategies (`DismissEgress`)
 - `DismissEgress.horizontal({allowLeft = true, allowRight = true})`:
   Bilateral horizontal exit vector (left or right). Default egress policy.
-- `DismissEgress.natural()`:
-  Screen-outward exit direction based on queue position. Right queues swipe
-  right; left queues swipe left; center queues permit bilateral swipe.
 - `DismissEgress.outward()`:
-  Outward exit toward the closest screen boundary.
-- `DismissEgress.cross()`:
-  Inward exit across the viewport toward the center.
+  Outward exit toward the display edge(s) adjacent to the queue anchor
+  (`topCenter` up, `bottomCenter` down, center sides outward, corners toward
+  either adjacent bezel).
 - `DismissEgress.any()`:
   Omnidirectional 360-degree translation vector.
 
 #### Dual-Threshold Commitment Mechanics
-1. **Displacement Fraction (`dismissThreshold`)**: Card commits to dismissal
-   when dragged past a fraction of its width (default `0.40`, or 40%).
+1. **Normalized Displacement (`dismissThreshold`)**: Card commits to dismissal
+   when `calculateProgress(...) >= 1.0` (`dismissThreshold` defaults to `0.40`:
+   40% of card width horizontally, or 40% of `max(cardHeight, 120.0)`
+   vertically).
 2. **Ballistic Escape Velocity (`escapeVelocity`)**: Rapid flick gestures
    committing $\ge 600.0\text{ dp/s}$ in an allowable egress direction trigger
    immediate dismissal regardless of distance traveled.
@@ -159,7 +165,6 @@ const NotificationQueue(
     maxBeforeGrouping: 2,
     maxStackedLayers: 3,
     enableGroupSwipeDismiss: true,
-    pauseTimersWhenExpanded: true,
     countBehavior: HiddenCount(
       maxCount: 99,
       prefix: '+',
@@ -177,9 +182,9 @@ const NotificationQueue(
   - `TotalCount`: Shows `N` representing total items in the group (e.g. `3`).
   - `NoCount`: Renders a minimal indicator dot without numbers.
   - `CustomCount`: Custom label builder `(total, hidden) => String`.
-- **Expanded Group Timer Suspension**: When expanded via the toggle pill
-  (`pauseTimersWhenExpanded: true`), auto-dismiss timers on all cards in the
-  bundle pause indefinitely to allow reading.
+- **Expanded Group Timer Suspension**: When a group deck is expanded,
+  auto-dismiss timers on the cards pause automatically (`TimerPauseReason.expanded`)
+  to allow reading.
 - **Atomic Bundle Dismiss**: Swiping away a collapsed bundle or calling
   `controller.dismissGroup(groupKey)` purges all active members and backlog
   entries in a single atomic frame.

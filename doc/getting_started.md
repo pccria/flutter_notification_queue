@@ -138,7 +138,9 @@ ElevatedButton(
 
 ## 5. Adding Interactive Actions
 
-Notifications support primary action buttons:
+Notifications support sealed footer `NotificationAction` controls (`Button`,
+`Pin`, `Snooze`, `Reply`), which can also be configured globally per channel via
+`NotificationChannel.defaultActions`:
 
 ```dart
 controller.show(
@@ -149,10 +151,13 @@ controller.show(
     actions: [
       Button(
         label: 'Update Now',
+        emphasis: NotificationActionEmphasis.primary,
         onPressed: () {
           print('User tapped Update Now');
         },
       ),
+      const Snooze.presets([Duration(minutes: 5), Duration(minutes: 15)]),
+      const Pin(),
     ],
   ),
 );
@@ -191,10 +196,13 @@ You can programmatically dismiss individual cards, bundles, or all active
 notifications:
 
 ```dart
-// Dismiss a specific notification:
-controller.dismiss(notification);
+// Dismiss a specific notification via its returned handle:
+final handle = controller.show(
+  const AppNotification(title: 'Syncing', message: 'Uploading assets...'),
+);
+handle.dismiss();
 
-// Dismiss all visible notifications:
+// Or dismiss all visible notifications:
 controller.dismissAll();
 
 // Complete queue reset: dismiss active notifications AND purge pending backlog:

@@ -3,9 +3,11 @@ part of 'notification.dart';
 /// Represents an in-app notification payload to be enqueued and displayed.
 ///
 /// [AppNotification] is a pure, immutable data object that encapsulates the
-/// content (title, message, icon), visual overrides (accent color), interaction
-/// behaviors (tap), and routing metadata (channel, priority)
-/// for a single notification.
+/// content (`title`, `message`, `icon`), lifecycle timing (`dismissDuration`,
+/// `permanent`), footer [actions] (`Button`, `Pin`, `Snooze`, `Reply`), visual
+/// overrides (`accentColor`, `contextMenuBuilder`), interaction
+/// behaviors (`tapBehavior`), and routing metadata (`channelName`, `priority`,
+/// `groupKey`) for a single notification.
 ///
 /// Unlike UI widgets, [AppNotification] has no UI dependencies, requires no
 /// [BuildContext], and performs no direct side effects. It represents the
@@ -30,8 +32,10 @@ part of 'notification.dart';
 /// ```
 ///
 /// See also:
-///  * [NotificationChannel], which defines channel-level defaults for
-///    notifications.
+///  * [NotificationChannel], which defines channel-level defaults (including
+///    [NotificationChannel.defaultActions]) for notifications.
+///  * [NotificationAction], which defines interactive footer controls.
+///  * [NotificationQueue], which governs placement, stacking, and gestures.
 ///  * [NotificationPriority], which determines triage ranking in the queue.
 ///  * [TapBehavior], which defines tap interaction.
 @immutable
@@ -61,7 +65,6 @@ class AppNotification {
     this.accentColor,
     this.dismissDuration,
     this.permanent = false,
-    this.builder,
     this.actions,
     this.contextMenuBuilder,
   });
@@ -129,9 +132,6 @@ class AppNotification {
   /// Setting [permanent] to `true` overrides any [dismissDuration] settings.
   final bool permanent;
 
-  /// Custom builder for customizing the card indicator or stack appearance.
-  final NotificationBuilder? builder;
-
   /// Interactive actions displayed in the notification footer.
   ///
   /// When `null` (default), inherits [NotificationChannel.defaultActions].
@@ -141,11 +141,11 @@ class AppNotification {
   /// Optional builder for a custom context menu (right-click / Shift+F10).
   ///
   /// When `null`, a default context menu with Pin, Snooze, Copy Message,
-  /// Action, and Dismiss options is displayed.
+  /// each [Button] action, and Dismiss options is displayed.
   final NotificationContextMenuBuilder? contextMenuBuilder;
 
-  /// Internal conversion helper to adapt [AppNotification] to
-  /// [NotificationWidget] for rendering pipeline compatibility during v0.3.0.
+  /// Internal conversion helper adapting this [AppNotification] intent into a
+  /// renderable [NotificationWidget].
   @internal
   NotificationWidget toWidget([
     final ConfigurationManager? configuration,
@@ -164,7 +164,6 @@ class AppNotification {
         accentColor: accentColor,
         dismissDuration: dismissDuration,
         permanent: permanent,
-        builder: builder,
         priority: priority,
         groupKey: groupKey,
         configuration: configuration,
@@ -185,7 +184,6 @@ class AppNotification {
     final Color? accentColor,
     final Duration? dismissDuration,
     final bool? permanent,
-    final NotificationBuilder? builder,
     final List<NotificationAction>? actions,
     final NotificationContextMenuBuilder? contextMenuBuilder,
   }) =>
@@ -201,7 +199,6 @@ class AppNotification {
         accentColor: accentColor ?? this.accentColor,
         dismissDuration: dismissDuration ?? this.dismissDuration,
         permanent: permanent ?? this.permanent,
-        builder: builder ?? this.builder,
         actions: actions ?? this.actions,
         contextMenuBuilder: contextMenuBuilder ?? this.contextMenuBuilder,
       );

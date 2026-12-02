@@ -7,10 +7,11 @@ The **Channel System** categorizes notifications by domain intent. It allows you
 A `NotificationChannel` is a named configuration profile that defines:
 - **Name**: Unique string identifier (e.g., `'success'`, `'orders'`, `'chat'`).
 - **Theme**: Semantic styling via `NotificationThemeData` (`color`, typography, icon themes).
-- **Icon**: Default icon widget.
-- **Target Queue**: Optional `QueuePosition` override routing all channel notifications to a specific queue.
-- **Priority**: Default priority tier (`low`, `normal`, `high`, `critical`).
-- **Auto-Dismiss Duration**: Default display duration before auto-dismissal.
+- **Default Icon**: Default leading icon widget (`defaultIcon`).
+- **Target Queue**: Optional `QueuePosition` override routing all channel notifications to a specific queue (`position`).
+- **Default Priority**: Default priority tier (`defaultPriority`: `low`, `normal`, `high`, `critical`).
+- **Auto-Dismiss Duration**: Default display duration before auto-dismissal (`defaultDismissDuration`).
+- **Default Actions**: Default list of footer `NotificationAction` controls (`defaultActions`) inherited by notifications when `AppNotification.actions` is `null`.
 
 > [!IMPORTANT]
 > **Styling vs. Theming Separation**:

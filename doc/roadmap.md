@@ -1,11 +1,12 @@
 # FNQ Unified Development Roadmap & Tracking Board
 
-> **Current Active Version**: 0.8.0-dev  
+> **Current Active Version**: 0.8.0  
 > (Infrastructure Decomposition & Gesture Rationalization)  
 > **Strategic Focus**: Coordinator & Widget Decomposition, Gesture  
-> Unification, and Dead Code Purge.  
+> Unification, Dead Code Purge, and Sealed Card Actions.  
 > **Baseline Quality**: `flutter analyze --fatal-warnings` — 0 issues |  
-> `flutter test` — 444/444 passing | `example test` — 78/78 passing.
+> `dart doc` — 0 warnings, 0 errors | `flutter test` — 481/481 passing |  
+> `example test` — 86/86 passing.
 
 ---
 
@@ -40,19 +41,22 @@ graph LR
     B["v0.6.x<br/>Monolith & A11y<br/>(✅ Completed)"]
     C["v0.7.0<br/>Egress, Stasis &<br/>Multi-Tenancy<br/>(✅ Completed)"]
     D["v0.8.0<br/>Decomposition &<br/>Gesture Purge<br/>(✅ Completed)"]
+    D2["v0.8.x<br/>Action Maturation &<br/>L10n Polish<br/>(📋 Planned)"]
     E["v0.9.x+<br/>Native Multi-Window<br/>(🟣 Exploratory)"]
     F["v1.0.0<br/>Eventual Stability<br/>Horizon<br/>(🎯 Target)"]
 
     A --> B
     B --> C
     C --> D
-    D --> E
+    D --> D2
+    D2 --> E
     E --> F
 
     style A fill:#2ecc71,color:#fff
     style B fill:#2ecc71,color:#fff
     style C fill:#2ecc71,color:#fff
     style D fill:#2ecc71,color:#fff
+    style D2 fill:#f39c12,color:#fff
     style E fill:#9b59b6,color:#fff
     style F fill:#34495e,color:#fff
 ```
@@ -62,7 +66,8 @@ graph LR
 | **v0.5.0–v0.5.2** | **Stability & Grouping** | ✅ Completed | Snooze timer cleanup, error chaining, single source-of-truth pinning, `GroupCountBehavior`, peek card timer stasis. |
 | **v0.6.0–v0.6.1** | **Monolith & Platform** | ✅ Completed | 26-part monolith decomposition, WCAG 2.1 AA accessibility, desktop context menu engine, `NotificationThemeData`. |
 | **v0.7.0–v0.7.2** | **Egress, Stasis, Multi-Tenancy & Telemetry** | ✅ Completed | Card-centric egress (`DismissEgress`), flight portal (`EgressFlightOverlay`), token invariant engine (`TimerPauseReason`), queue stasis, `QueuePaused`/`QueueResumed` telemetry, cross-queue slot relocation, Studio split-viewport multi-tenancy validation, atomic `clearBacklog`, `QueueStasisManager` & `QueueA11yAnnouncer` delegates, `logd` ^0.10.6. |
-| **v0.8.0** | **Decomposition & Gesture Purge** | ✅ Completed | Decompose `QueueCoordinator` and `NotificationWidget` into internal delegates/components, unify internal spatial plugin (`Reorder`/`Relocate` $\to$ 1 plugin), purge legacy drag `Pin`/`Snooze` & `DismissZone` dead code (~2,100 LOC), and implement sealed `NotificationAction` hierarchy (`Button`, `Pin`, `Snooze`, `Reply`). |
+| **v0.8.0** | **Decomposition, Gesture Purge & Sealed Actions** | ✅ Completed | Decompose `QueueCoordinator` and `NotificationWidget`, unify internal spatial plugin (`Reorder`/`Relocate` $\to$ 1 plugin), rationalize `DismissEgress` (`horizontal`/`outward`/`any`), purge legacy drag `Pin`/`Snooze` & `DismissZone` (~2,100 LOC) + `NotificationBuilder`/`NotificationCustomActionTriggered`, wire `NotificationChannel.vibrate`, and ship sealed `NotificationAction` (`Button`, `Pin`, `Snooze` + `Snooze.presets([...])`, `Reply`) with context menu, Semantics, and touch long-press parity. |
+| **v0.8.x** | **Action Maturation & L10n Polish** | 📋 Planned | Custom `Pin` context-menu/Semantics parity, centralized L10n delegate, channel-shared `FocusNode` & inline-draft update resilience, direct preset chip focus, and action cardinality/pointer-kind guards. |
 | **v0.9.x+** | **Native Multi-Window & Multi-View** | 🟣 Exploratory | 1:N multi-view coordination inside `NotificationController`, active-window routing, multi-display DPI invariance, 120Hz stress profiling. |
 | **v1.0.0** | **Eventual Stability Horizon** | 🎯 Target | Long-term API freeze and enterprise production guarantee, declared only after infrastructure is proven in real-world apps. |
 
@@ -173,10 +178,27 @@ Complexity Tiers:
 | **R-07** | Decompose `QueueCoordinator` into delegates (`QueueRelocationEngine`, `QueueStasisManager`, `QueueA11yAnnouncer`) | 🔴 P0 | 🔴 High | ✅ Completed | `lib/src/core/queue_coordinator.dart`, `queue_relocation_engine.dart` |
 | **R-08** | Decompose `NotificationWidget` into internal subcomponents (`NotificationProgressBar`, `NotificationSwipeDismissible`, etc.) | 🟡 P1 | 🟡 Medium | ✅ Completed | `lib/src/notification/` |
 | **R-09** | Strongly-typed channel identifiers and tokens replacing loose strings | 🟢 P2 | 🟢 Low | ⛔ Dropped | *(Unique `String` channel names retained)* |
+| **R-10** | Rationalize `DismissEgress` to `horizontal` / `outward` / `any` & fix `EgressFlightOverlay` zero-velocity/diagonal trajectories | 🔴 P0 | 🟡 Medium | ✅ Completed | `lib/src/behaviors/dismiss_egress.dart`, `egress_flight_overlay.dart` |
+| **R-11** | Remove no-op `NotificationBuilder` & `NotificationCustomActionTriggered`; wire `NotificationChannel.vibrate` haptics (`false` by default) | 🟡 P1 | 🟢 Low | ✅ Completed | `lib/src/notification/`, `lib/src/core/notification_event.dart`, `notification_channel.dart` |
+| **R-12** | Split `Snooze` into `const Snooze({duration, ...})` & `const Snooze.presets([...])`, disable blank `Reply` submit, mirror `Reply`/`Snooze.presets`/`Pin.onPressed` in context menu & `Semantics`, and add long-press touch menu when `Disabled` | 🟡 P1 | 🟡 Medium | ✅ Completed | `lib/src/notification/notification_action.dart`, `notification_card_actions.dart`, `notification.dart` |
 
 ---
 
-### Track 7: Release 0.9.x+ — Native Multi-Window & 1:N Multi-View (Exploratory 🟣)
+### Track 7: Post-v0.8.0 Action Maturation, L10n & Polish (Planned 📋)
+
+Maintenance and ergonomic refinements identified during the `v0.8.0` `NotificationAction` stabilization pass:
+
+| ID | Task Description | Priority | Complexity | Status | Target Files |
+|---|---|---|---|---|---|
+| **M-01** | Mirror custom `Pin(label, unpinLabel, icon)` into `_buildDefaultContextMenuItems` and `Semantics.customSemanticsActions` for 1:1 parity with the footer control | 🟢 P2 | 🟢 Low | 📋 Planned | `lib/src/notification/notification.dart` |
+| **M-02** | Centralize hardcoded English UI copy (`'Cancel'`, `'Pin'`/`'Unpin'`, `'Snooze'`, `'Copy Message'`, `'Dismiss'`, `'Expand'`/`'Collapse'`, `'Notification: ...'`, and `d`/`h`/`m`/`s` duration suffixes) into a controller/a11y localization surface (`NotificationLabels` / L10n delegate) | 🟡 P1 | 🟡 Medium | 📋 Planned | `lib/src/core/`, `lib/src/notification/` |
+| **M-03** | Guard `NotificationAction.focusNode` against concurrent multi-card attachment from `NotificationChannel.defaultActions`, and preserve active inline `Reply` drafts / `Snooze` pickers structurally across in-place `controller.update(...)` rebuilds | 🟡 P1 | 🟡 Medium | 📋 Planned | `lib/src/notification/notification_action.dart`, `notification_card_actions.dart` |
+| **M-04** | Focus the first duration chip inside `_InlineSnoozePicker` on open (keeping `Escape` on an ancestor `CallbackShortcuts`) so keyboard users do not need an extra `Tab` from the wrapper `Focus` node | 🟢 P2 | 🟢 Low | 📋 Planned | `lib/src/notification/notification_card_actions.dart` |
+| **M-05** | Document recommended footer action / preset counts (or add overflow collapsing for `4+` actions) and clarify/scope `PointerDeviceKind` handling on `InkWell.onLongPress` when `longPressDragBehavior` is `Disabled` | 🔵 P3 | 🟢 Low | 📋 Planned | `lib/src/notification/notification_card_actions.dart`, `notification.dart`, `doc/specs/accessibility.md` |
+
+---
+
+### Track 8: Release 0.9.x+ — Native Multi-Window & 1:N Multi-View (Exploratory 🟣)
 
 | ID | Task Description | Priority | Complexity | Status | Target Files |
 |---|---|---|---|---|---|
@@ -187,7 +209,7 @@ Complexity Tiers:
 
 ---
 
-### Track 8: Advanced Features & Platform Perfection (F-Series)
+### Track 9: Advanced Features & Platform Perfection (F-Series)
 
 | ID | Feature / Job Name | Phase | Priority | Complexity | Status | Target Files |
 |---|---|---|---|---|---|---|
@@ -253,7 +275,7 @@ Complexity Tiers:
 
 | Release | Date | Highlights | Key Files Modified |
 |---|---|---|---|
-| **v0.8.0-dev** | 2026-12-02 | **Architecture Decomposition, Gesture Purge & Sealed Card Actions**: Purged legacy `DismissZone` & `DismissalTargets`, legacy drag intents (`Pin`/`Snooze`/`CustomAction` & `IntentTargets`), unified spatial plugins into `SpatialMovementGesturePlugin` without public API churn, decomposed `QueueCoordinator` (`QueueRelocationEngine`) and `NotificationWidget`, and implemented sealed `NotificationAction` (`Button`, `Pin`, `Snooze`, `Reply`) with channel `defaultActions` cascade and inline footer UI. | `lib/src/`, `test/`, `example/` |
+| **v0.8.0** | 2026-12-03 | **Architecture Decomposition, Gesture Purge, Egress Rationalization & Sealed Card Actions**: Purged legacy `DismissZone` & `DismissalTargets`, legacy drag intents (`Pin`/`Snooze`/`CustomAction` & `IntentTargets`), and no-op `NotificationBuilder` / `NotificationCustomActionTriggered`; simplified `DismissEgress` to `horizontal`/`outward`/`any` with `EgressFlightOverlay` trajectory fixes; unified spatial plugins into `SpatialMovementGesturePlugin` without public API churn; decomposed `QueueCoordinator` (`QueueRelocationEngine`) and `NotificationWidget`; wired `NotificationChannel.vibrate` (`false` by default); and shipped sealed `NotificationAction` (`Button`, `Pin`, `Snooze`, `Reply`) with channel `defaultActions` cascade, inline footer UI, blank-reply send gating, context-menu/`Semantics` parity, and touch long-press context menu access when drag is `Disabled`. | `lib/src/`, `test/`, `example/`, `doc/` |
 | **v0.7.2** | 2026-11-21 | **Core Telemetry & HUD Overlay**: Emitted `QueuePaused`/`QueueResumed` telemetry events; pass-through Studio HUD overlay; LiveCardPreview swipe sandbox; Chronological Event Timeline Rail. | `lib/src/core/`, `example/lib/studio/` |
 | **v0.7.1** | 2026-11-17 | **Coordinator Delegates (Phase 1)**: Extracted `QueueStasisManager` and `QueueA11yAnnouncer` delegates; upgraded `logd` constraint to `^0.10.6`. | `lib/src/core/queue_stasis_manager.dart`, `queue_a11y_announcer.dart` |
 | **v0.7.0** | 2026-11-16 | **Egress, Stasis & Multi-Tenancy**: Pure `DismissEgress` hierarchy, in-slot reveal underlay, inertial exit flight portal, cross-queue slot relocation engine, Studio multi-tenant split-viewport stage. | `lib/src/notification/`, `lib/src/core/`, `example/` |

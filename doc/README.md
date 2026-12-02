@@ -35,6 +35,10 @@ specifications.
 - [**Getting Started**](getting_started.md):
   Quick start guide to integrate FNQ into your app using
   `NotificationController` and `NotificationScope`.
+- [**Migration Guide: Upgrading to v0.8.0**](migration_v0_8.md):
+  Upgrade guide for v0.8.0 covering `DismissZone` & legacy drag-intent removal,
+  simplified `DismissEgress` (`horizontal`, `outward`, `any`), sealed
+  `NotificationAction` migration, and `NotificationChannel.vibrate` defaults.
 - [**Migration Guide: Upgrading to v0.7.0**](migration_v0_7.md):
   Comprehensive upgrade guide for v0.7.x, covering card-centric directional
   egress, temporal stasis tokens, queue stasis controls, atomic backlog

@@ -12,6 +12,7 @@ class NotificationCardActions extends StatefulWidget {
     required this.onSnoozeDuration,
     required this.onReplySubmitted,
     this.onInlineActiveChanged,
+    this.onRestoreCardFocus,
     this.actionTextStyle,
     super.key,
   });
@@ -38,6 +39,10 @@ class NotificationCardActions extends StatefulWidget {
   /// can toggle `TimerPauseReason.action`.
   final void Function({required bool active})? onInlineActiveChanged;
 
+  /// Optional callback invoked when `Escape` closes an active inline action
+  /// so keyboard focus returns cleanly to the parent card.
+  final VoidCallback? onRestoreCardFocus;
+
   /// Optional style override for action button text.
   final TextStyle? actionTextStyle;
 
@@ -48,7 +53,7 @@ class NotificationCardActions extends StatefulWidget {
 
 class _NotificationCardActionsState extends State<NotificationCardActions> {
   NotificationAction? _activeInlineAction;
-  final TextEditingController _replyController = TextEditingController();
+  int _inlineSession = 0;
 
   @override
   void didUpdateWidget(covariant final NotificationCardActions oldWidget) {
@@ -56,41 +61,34 @@ class _NotificationCardActionsState extends State<NotificationCardActions> {
     if (_activeInlineAction != null &&
         !widget.actions.contains(_activeInlineAction)) {
       _activeInlineAction = null;
-      _replyController.clear();
+      _inlineSession++;
       widget.onInlineActiveChanged?.call(active: false);
     }
   }
 
-  @override
-  void dispose() {
-    _replyController.dispose();
-    super.dispose();
-  }
-
   void _enterInline(final NotificationAction action) {
-    if (action is Reply) {
-      _replyController.clear();
+    if (!widget.actions.contains(action)) {
+      return;
     }
-    setState(() => _activeInlineAction = action);
+    setState(() {
+      _activeInlineAction = action;
+      _inlineSession++;
+    });
     widget.onInlineActiveChanged?.call(active: true);
   }
 
-  void _exitInline() {
+  void _exitInline({final bool restoreFocus = false}) {
     if (_activeInlineAction == null) {
       return;
     }
-    _replyController.clear();
-    setState(() => _activeInlineAction = null);
+    setState(() {
+      _activeInlineAction = null;
+      _inlineSession++;
+    });
     widget.onInlineActiveChanged?.call(active: false);
-  }
-
-  void _submitReply(final Reply action) {
-    final text = _replyController.text.trim();
-    if (text.isEmpty) {
-      return;
+    if (restoreFocus) {
+      widget.onRestoreCardFocus?.call();
     }
-    _exitInline();
-    widget.onReplySubmitted(action, text);
   }
 
   @override
@@ -100,8 +98,27 @@ class _NotificationCardActionsState extends State<NotificationCardActions> {
     }
 
     final Widget child = switch (_activeInlineAction) {
-      final Snooze snooze => _buildSnoozePicker(context, snooze),
-      final Reply reply => _buildReplyComposer(context, reply),
+      final Snooze snooze => _InlineSnoozePicker(
+          key: ValueKey<String>('snooze_picker_$_inlineSession'),
+          snooze: snooze,
+          foregroundColor: widget.foregroundColor,
+          actionTextStyle: widget.actionTextStyle,
+          onSelect: (final duration) {
+            _exitInline();
+            widget.onSnoozeDuration(snooze, duration);
+          },
+          onCancel: () => _exitInline(restoreFocus: true),
+        ),
+      final Reply reply => _InlineReplyComposer(
+          key: ValueKey<String>('reply_composer_$_inlineSession'),
+          reply: reply,
+          foregroundColor: widget.foregroundColor,
+          onSubmit: (final text) {
+            _exitInline();
+            widget.onReplySubmitted(reply, text);
+          },
+          onCancel: () => _exitInline(restoreFocus: true),
+        ),
       _ => _buildActionRow(context),
     };
 
@@ -122,7 +139,7 @@ class _NotificationCardActionsState extends State<NotificationCardActions> {
   }
 
   Widget _buildActionRow(final BuildContext context) => Container(
-        key: const ValueKey<String>('actions_row'),
+        key: ValueKey<String>('actions_row_$_inlineSession'),
         alignment: AlignmentDirectional.centerEnd,
         child: Wrap(
           alignment: WrapAlignment.end,
@@ -196,10 +213,22 @@ class _NotificationCardActionsState extends State<NotificationCardActions> {
             children: [
               leadingIcon,
               const SizedBox(width: 4),
-              Text(label, style: baseTextStyle),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: baseTextStyle,
+                ),
+              ),
             ],
           )
-        : Text(label, style: baseTextStyle);
+        : Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: baseTextStyle,
+          );
 
     final Color? fillColor = switch (action.emphasis) {
       NotificationActionEmphasis.primary =>
@@ -237,152 +266,6 @@ class _NotificationCardActionsState extends State<NotificationCardActions> {
     );
   }
 
-  Widget _buildSnoozePicker(
-    final BuildContext context,
-    final Snooze snooze,
-  ) {
-    final textStyle = widget.actionTextStyle ??
-        Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: widget.foregroundColor,
-              fontWeight: FontWeight.w600,
-            );
-
-    return CallbackShortcuts(
-      key: const ValueKey<String>('snooze_picker'),
-      bindings: <ShortcutActivator, VoidCallback>{
-        const SingleActivator(LogicalKeyboardKey.escape): _exitInline,
-      },
-      child: Container(
-        alignment: AlignmentDirectional.centerEnd,
-        child: Wrap(
-          alignment: WrapAlignment.end,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 4,
-          runSpacing: 4,
-          children: [
-            for (final preset in snooze.presets)
-              TextButton(
-                style: ButtonStyle(
-                  backgroundColor: WidgetStatePropertyAll(
-                    widget.foregroundColor.withValues(alpha: 0.12),
-                  ),
-                  padding: const WidgetStatePropertyAll(
-                    EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  ),
-                  visualDensity: VisualDensity.compact,
-                  minimumSize: const WidgetStatePropertyAll(Size(0, 28)),
-                  shape: WidgetStatePropertyAll(
-                    RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                ),
-                onPressed: () {
-                  _exitInline();
-                  widget.onSnoozeDuration(snooze, preset);
-                },
-                child: Text(_formatDuration(preset), style: textStyle),
-              ),
-            IconButton(
-              tooltip: 'Cancel',
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-              visualDensity: VisualDensity.compact,
-              iconSize: 16,
-              color: widget.foregroundColor.withValues(alpha: 0.75),
-              icon: const Icon(Icons.close_rounded),
-              onPressed: _exitInline,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildReplyComposer(
-    final BuildContext context,
-    final Reply reply,
-  ) =>
-      CallbackShortcuts(
-        key: const ValueKey<String>('reply_composer'),
-        bindings: <ShortcutActivator, VoidCallback>{
-          const SingleActivator(LogicalKeyboardKey.escape): _exitInline,
-        },
-        child: Padding(
-          padding: const EdgeInsets.only(top: 2, bottom: 2),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _replyController,
-                  autofocus: true,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (final _) => _submitReply(reply),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: widget.foregroundColor,
-                      ),
-                  cursorColor: widget.foregroundColor,
-                  decoration: InputDecoration(
-                    hintText: reply.hintText,
-                    hintStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: widget.foregroundColor.withValues(alpha: 0.55),
-                        ),
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    filled: true,
-                    fillColor: widget.foregroundColor.withValues(alpha: 0.08),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(6),
-                      borderSide: BorderSide(
-                        color: widget.foregroundColor.withValues(alpha: 0.25),
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(6),
-                      borderSide: BorderSide(
-                        color: widget.foregroundColor.withValues(alpha: 0.25),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(6),
-                      borderSide: BorderSide(
-                        color: widget.foregroundColor.withValues(alpha: 0.7),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              IconButton(
-                tooltip: reply.sendLabel,
-                padding: EdgeInsets.zero,
-                constraints:
-                    const BoxConstraints.tightFor(width: 30, height: 30),
-                visualDensity: VisualDensity.compact,
-                iconSize: 17,
-                color: widget.foregroundColor,
-                icon: const Icon(Icons.send_rounded),
-                onPressed: () => _submitReply(reply),
-              ),
-              IconButton(
-                tooltip: 'Cancel',
-                padding: EdgeInsets.zero,
-                constraints:
-                    const BoxConstraints.tightFor(width: 28, height: 28),
-                visualDensity: VisualDensity.compact,
-                iconSize: 16,
-                color: widget.foregroundColor.withValues(alpha: 0.75),
-                icon: const Icon(Icons.close_rounded),
-                onPressed: _exitInline,
-              ),
-            ],
-          ),
-        ),
-      );
-
   static String _formatDuration(final Duration duration) {
     if (duration.inDays > 0 && duration.inHours % 24 == 0) {
       return '${duration.inDays}d';
@@ -395,4 +278,284 @@ class _NotificationCardActionsState extends State<NotificationCardActions> {
     }
     return '${duration.inSeconds}s';
   }
+}
+
+class _InlineSnoozePicker extends StatefulWidget {
+  const _InlineSnoozePicker({
+    required this.snooze,
+    required this.foregroundColor,
+    required this.onSelect,
+    required this.onCancel,
+    this.actionTextStyle,
+    super.key,
+  });
+
+  final Snooze snooze;
+  final Color foregroundColor;
+  final TextStyle? actionTextStyle;
+  final ValueChanged<Duration> onSelect;
+  final VoidCallback onCancel;
+
+  @override
+  State<_InlineSnoozePicker> createState() => _InlineSnoozePickerState();
+}
+
+class _InlineSnoozePickerState extends State<_InlineSnoozePicker> {
+  final FocusNode _focusNode =
+      FocusNode(debugLabel: 'NotificationSnoozePicker');
+  bool _completed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((final _) {
+      if (mounted && !_completed && _focusNode.canRequestFocus) {
+        _focusNode.requestFocus();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _select(final Duration duration) {
+    if (_completed) {
+      return;
+    }
+    setState(() => _completed = true);
+    widget.onSelect(duration);
+  }
+
+  void _cancel() {
+    if (_completed) {
+      return;
+    }
+    setState(() => _completed = true);
+    widget.onCancel();
+  }
+
+  @override
+  Widget build(final BuildContext context) {
+    final textStyle = widget.actionTextStyle ??
+        Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: widget.foregroundColor,
+              fontWeight: FontWeight.w600,
+            );
+
+    return IgnorePointer(
+      ignoring: _completed,
+      child: CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          const SingleActivator(LogicalKeyboardKey.escape): _cancel,
+        },
+        child: Focus(
+          focusNode: _focusNode,
+          child: Container(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                for (final preset in widget.snooze.presets)
+                  TextButton(
+                    style: ButtonStyle(
+                      backgroundColor: WidgetStatePropertyAll(
+                        widget.foregroundColor.withValues(alpha: 0.12),
+                      ),
+                      padding: const WidgetStatePropertyAll(
+                        EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      minimumSize: const WidgetStatePropertyAll(Size(0, 28)),
+                      shape: WidgetStatePropertyAll(
+                        RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+                    onPressed: () => _select(preset),
+                    child: Text(
+                      _NotificationCardActionsState._formatDuration(preset),
+                      style: textStyle,
+                    ),
+                  ),
+                IconButton(
+                  tooltip: 'Cancel',
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints.tightFor(width: 28, height: 28),
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 16,
+                  color: widget.foregroundColor.withValues(alpha: 0.75),
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: _cancel,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InlineReplyComposer extends StatefulWidget {
+  const _InlineReplyComposer({
+    required this.reply,
+    required this.foregroundColor,
+    required this.onSubmit,
+    required this.onCancel,
+    super.key,
+  });
+
+  final Reply reply;
+  final Color foregroundColor;
+  final ValueChanged<String> onSubmit;
+  final VoidCallback onCancel;
+
+  @override
+  State<_InlineReplyComposer> createState() => _InlineReplyComposerState();
+}
+
+class _InlineReplyComposerState extends State<_InlineReplyComposer> {
+  final TextEditingController _controller = TextEditingController();
+  final FocusNode _focusNode = FocusNode(debugLabel: 'NotificationReplyField');
+  bool _completed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((final _) {
+      if (mounted && !_completed && _focusNode.canRequestFocus) {
+        _focusNode.requestFocus();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_completed) {
+      return;
+    }
+    final text = _controller.text.trim();
+    if (text.isEmpty) {
+      return;
+    }
+    setState(() => _completed = true);
+    widget.onSubmit(text);
+  }
+
+  void _cancel() {
+    if (_completed) {
+      return;
+    }
+    setState(() => _completed = true);
+    widget.onCancel();
+  }
+
+  @override
+  Widget build(final BuildContext context) => IgnorePointer(
+        ignoring: _completed,
+        child: CallbackShortcuts(
+          bindings: <ShortcutActivator, VoidCallback>{
+            const SingleActivator(LogicalKeyboardKey.escape): _cancel,
+          },
+          child: Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 2),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    focusNode: _focusNode,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (final _) => _submit(),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: widget.foregroundColor,
+                        ),
+                    cursorColor: widget.foregroundColor,
+                    decoration: InputDecoration(
+                      hintText: widget.reply.hintText,
+                      hintStyle: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(
+                            color:
+                                widget.foregroundColor.withValues(alpha: 0.55),
+                          ),
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      filled: true,
+                      fillColor: widget.foregroundColor.withValues(alpha: 0.08),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6),
+                        borderSide: BorderSide(
+                          color: widget.foregroundColor.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6),
+                        borderSide: BorderSide(
+                          color: widget.foregroundColor.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6),
+                        borderSide: BorderSide(
+                          color: widget.foregroundColor.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _controller,
+                  builder: (final _, final value, final __) {
+                    final canSend = value.text.trim().isNotEmpty;
+                    return IconButton(
+                      tooltip: widget.reply.sendLabel,
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints.tightFor(width: 30, height: 30),
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 17,
+                      color: widget.foregroundColor,
+                      disabledColor:
+                          widget.foregroundColor.withValues(alpha: 0.35),
+                      icon: const Icon(Icons.send_rounded),
+                      onPressed: canSend ? _submit : null,
+                    );
+                  },
+                ),
+                IconButton(
+                  tooltip: 'Cancel',
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints.tightFor(width: 28, height: 28),
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 16,
+                  color: widget.foregroundColor.withValues(alpha: 0.75),
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: _cancel,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
 }

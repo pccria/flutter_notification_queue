@@ -37,6 +37,9 @@ class NotificationTheme {
     this.theme,
   });
 
+  /// Resolves a concrete [NotificationTheme] by cascading ambient
+  /// `Theme.of(context)` extensions, the queue's structural [style], optional
+  /// [channel] defaults, and per-[notification] or [accentColor] overrides.
   factory NotificationTheme.resolveWith(
     final BuildContext context,
     final QueueStyle style, [
@@ -150,6 +153,7 @@ class NotificationTheme {
     );
   }
 
+  /// Ambient Flutter [ThemeData] snapshot captured during resolution.
   final ThemeData themeData;
 
   /// Notification color.
@@ -172,10 +176,19 @@ class NotificationTheme {
   /// Notification shadow color, derived from [ThemeData.shadowColor] or tokens.
   final Color shadowColor;
 
+  /// Card container shape resolved from the active [QueueStyle].
   final ShapeBorder? shape;
+
+  /// Optional directional accent border (used by [FlatQueueStyle]).
   final BoxBorder? border;
+
+  /// Ambient shadow elevation from the active [QueueStyle].
   final double elevation;
+
+  /// Background surface opacity (`0.0`–`1.0`) from the active [QueueStyle].
   final double opacity;
+
+  /// Corner radius resolved from the active [QueueStyle].
   final BorderRadiusGeometry borderRadius;
 
   /// Card internal content padding defined by the [QueueStyle].

@@ -38,17 +38,9 @@ enum DismissEgressOption {
     'Horizontal (Left / Right)',
     'Universal mobile & desktop swipe left or right.',
   ),
-  natural(
-    'Natural (Relative to Queue)',
-    'Contextual egress: Up for top queues, Down for bottom queues.',
-  ),
   outward(
-    'Outward (Toward Display Edge)',
-    'Only allows swiping outward toward the closest display bezel.',
-  ),
-  cross(
-    'Cross (Vertical Egress + Horizontal)',
-    'Android heads-up HUD style: swiping up/down or sideways dismisses.',
+    'Outward (Nearest Screen Edge)',
+    'Exits toward the display edge(s) adjacent to the queue anchor.',
   ),
   any(
     'Any Direction (Omnidirectional)',
@@ -61,9 +53,7 @@ enum DismissEgressOption {
 
   DismissEgress toEgress() => switch (this) {
         horizontal => const DismissEgress.horizontal(),
-        natural => const DismissEgress.natural(),
         outward => const DismissEgress.outward(),
-        cross => const DismissEgress.cross(),
         any => const DismissEgress.any(),
       };
 }

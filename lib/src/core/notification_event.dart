@@ -245,26 +245,6 @@ final class NotificationUnpinned extends NotificationEvent {
   String toString() => 'NotificationUnpinned(id: ${notification.id})';
 }
 
-/// Emitted when a custom action is triggered on a [NotificationWidget].
-final class NotificationCustomActionTriggered extends NotificationEvent {
-  const NotificationCustomActionTriggered({
-    required this.notification,
-    required this.actionName,
-  });
-
-  /// The notification on which the action was triggered.
-  @override
-  final NotificationWidget notification;
-
-  /// The name of the custom action that was triggered.
-  final String actionName;
-
-  @override
-  String toString() =>
-      'NotificationCustomActionTriggered(id: ${notification.id}, '
-      'actionName: $actionName)';
-}
-
 // ── Group events ────────────────────────────────────────────────────────────
 
 /// Emitted when the user expands a collapsed notification group

@@ -9,6 +9,7 @@ import 'package:flutter_notification_queue/flutter_notification_queue.dart';
 import '../bloc/notification_bloc.dart';
 import '../bloc/setup_bloc.dart';
 import '../models/channel_setup.dart';
+import '../models/queue_setup.dart';
 import '../studio_theme.dart';
 
 /// A reactive, live in-place preview of the current notification draft.
@@ -147,7 +148,7 @@ class LiveCardPreview extends StatelessWidget {
           ),
           const Divider(height: 1, thickness: 1),
 
-          // ── Preview Viewport (Checker / Interactive Gesture Sandbox) ──
+          // ── Preview Viewport (Interactive Gesture Sandbox) ──
           Padding(
             padding: const EdgeInsets.all(14),
             child: _InteractiveGestureCanvas(
@@ -155,6 +156,8 @@ class LiveCardPreview extends StatelessWidget {
               draft: draft,
               channelSetup: channelSetup,
               channel: channel,
+              queueSetup: queueSetup ?? const QueueSetup(),
+              effectivePosition: effectivePosition,
             ),
           ),
 
@@ -222,12 +225,16 @@ class _InteractiveGestureCanvas extends StatefulWidget {
     required this.draft,
     required this.channelSetup,
     required this.channel,
+    required this.queueSetup,
+    required this.effectivePosition,
   });
 
   final NotificationTheme theme;
   final NotificationDraft draft;
   final ChannelSetup channelSetup;
   final NotificationChannel channel;
+  final QueueSetup queueSetup;
+  final QueuePosition effectivePosition;
 
   @override
   State<_InteractiveGestureCanvas> createState() =>
@@ -268,6 +275,84 @@ class _InteractiveGestureCanvasState extends State<_InteractiveGestureCanvas>
     super.dispose();
   }
 
+  ({bool allowLeft, bool allowRight, bool isDismiss, String? verticalHint})
+      get _swipeCapabilities {
+    final behavior = widget.queueSetup.dragBehaviorType;
+    if (behavior != Dismiss) {
+      return (
+        allowLeft: false,
+        allowRight: false,
+        isDismiss: false,
+        verticalHint: null,
+      );
+    }
+    if (widget.draft.permanent) {
+      return (
+        allowLeft: false,
+        allowRight: false,
+        isDismiss: true,
+        verticalHint: null,
+      );
+    }
+    return switch (widget.queueSetup.dragDismissEgress) {
+      DismissEgressOption.horizontal || DismissEgressOption.any => (
+          allowLeft: true,
+          allowRight: true,
+          isDismiss: true,
+          verticalHint: null,
+        ),
+      DismissEgressOption.outward => switch (widget.effectivePosition) {
+          QueuePosition.topLeft ||
+          QueuePosition.centerLeft ||
+          QueuePosition.bottomLeft =>
+            (
+              allowLeft: true,
+              allowRight: false,
+              isDismiss: true,
+              verticalHint: null,
+            ),
+          QueuePosition.topRight ||
+          QueuePosition.centerRight ||
+          QueuePosition.bottomRight =>
+            (
+              allowLeft: false,
+              allowRight: true,
+              isDismiss: true,
+              verticalHint: null,
+            ),
+          QueuePosition.topCenter => (
+              allowLeft: false,
+              allowRight: false,
+              isDismiss: true,
+              verticalHint: '↑ SWIPE UP (OUTWARD)',
+            ),
+          QueuePosition.bottomCenter => (
+              allowLeft: false,
+              allowRight: false,
+              isDismiss: true,
+              verticalHint: '↓ SWIPE DOWN (OUTWARD)',
+            ),
+        },
+    };
+  }
+
+  String get _behaviorLabel {
+    final t = widget.queueSetup.dragBehaviorType;
+    if (t == Reorder) {
+      return 'REORDER';
+    }
+    if (t == Relocate) {
+      return 'RELOCATE';
+    }
+    if (t == ReorderAndRelocate) {
+      return 'REORDER + RELOCATE';
+    }
+    if (t == Disabled) {
+      return 'DISABLED';
+    }
+    return 'DISMISS';
+  }
+
   void _onHorizontalDragStart(final DragStartDetails details) {
     _animController.stop();
     setState(() {
@@ -277,6 +362,9 @@ class _InteractiveGestureCanvasState extends State<_InteractiveGestureCanvas>
   }
 
   void _onHorizontalDragUpdate(final DragUpdateDetails details) {
+    if (widget.queueSetup.dragBehaviorType == Disabled) {
+      return;
+    }
     setState(() {
       _dragOffset += details.delta.dx;
       // Damped resistance past 140px
@@ -290,17 +378,57 @@ class _InteractiveGestureCanvasState extends State<_InteractiveGestureCanvas>
 
   void _onHorizontalDragEnd(final DragEndDetails details) {
     setState(() => _isDragging = false);
+    final caps = _swipeCapabilities;
+
+    if (!caps.isDismiss) {
+      if (_dragOffset.abs() >= _threshold) {
+        _showBanner('$_behaviorLabel MODE (SNAP BACK)');
+      }
+      _springBack();
+      return;
+    }
 
     if (_dragOffset >= _threshold) {
-      // Swiped Right -> Dismiss Simulation
-      _triggerOutcome('SIMULATED: SWIPED TO DISMISS', slideOutDx: 350.0);
+      if (caps.allowRight) {
+        _triggerOutcome(
+          'SIMULATED: SWIPED RIGHT TO DISMISS',
+          slideOutDx: 350.0,
+        );
+      } else {
+        _showBlockedEgress();
+      }
     } else if (_dragOffset <= -_threshold) {
-      // Swiped Left -> Snooze Simulation
-      _triggerOutcome('SIMULATED: SNOOZED (5.0s)', slideOutDx: -350.0);
+      if (caps.allowLeft) {
+        _triggerOutcome(
+          'SIMULATED: SWIPED LEFT TO DISMISS',
+          slideOutDx: -350.0,
+        );
+      } else {
+        _showBlockedEgress();
+      }
     } else {
-      // Below threshold -> Spring Snapback to center
       _springBack();
     }
+  }
+
+  void _showBlockedEgress() {
+    if (widget.draft.permanent) {
+      _showBanner('BLOCKED: CARD IS PERMANENT');
+    } else {
+      final egressName = widget.queueSetup.dragDismissEgress.name.toUpperCase();
+      _showBanner('BLOCKED BY $egressName EGRESS');
+    }
+    _springBack();
+  }
+
+  void _showBanner(final String label) {
+    setState(() => _simulationBanner = label);
+    _bannerTimer?.cancel();
+    _bannerTimer = Timer(const Duration(milliseconds: 2200), () {
+      if (mounted) {
+        setState(() => _simulationBanner = null);
+      }
+    });
   }
 
   void _triggerOutcome(final String label, {required final double slideOutDx}) {
@@ -335,15 +463,19 @@ class _InteractiveGestureCanvasState extends State<_InteractiveGestureCanvas>
   @override
   Widget build(final BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final caps = _swipeCapabilities;
 
     final progress = (_dragOffset.abs() / _threshold).clamp(0.0, 1.0);
-    final isDismiss = _dragOffset > 0;
-    final isSnooze = _dragOffset < 0;
-    final activeColor = isDismiss
-        ? const Color(0xFF10B981) // Emerald
-        : isSnooze
-            ? const Color(0xFFF59E0B) // Amber
-            : colorScheme.primary;
+    final isDraggingRight = _dragOffset > 0;
+    final isDraggingLeft = _dragOffset < 0;
+    final isAllowed = caps.isDismiss &&
+        ((isDraggingRight && caps.allowRight) ||
+            (isDraggingLeft && caps.allowLeft));
+    final activeColor = !caps.isDismiss
+        ? colorScheme.primary
+        : isAllowed
+            ? const Color(0xFF10B981) // Emerald
+            : Colors.orangeAccent;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -351,9 +483,11 @@ class _InteractiveGestureCanvasState extends State<_InteractiveGestureCanvas>
       children: [
         // Interactive Gesture Surface
         MouseRegion(
-          cursor: _isDragging
-              ? SystemMouseCursors.grabbing
-              : SystemMouseCursors.grab,
+          cursor: widget.queueSetup.dragBehaviorType == Disabled
+              ? SystemMouseCursors.basic
+              : (_isDragging
+                  ? SystemMouseCursors.grabbing
+                  : SystemMouseCursors.grab),
           child: GestureDetector(
             onHorizontalDragStart: _onHorizontalDragStart,
             onHorizontalDragUpdate: _onHorizontalDragUpdate,
@@ -392,6 +526,54 @@ class _InteractiveGestureCanvasState extends State<_InteractiveGestureCanvas>
               LayoutBuilder(
                 builder: (final context, final constraints) {
                   final isCompact = constraints.maxWidth < 270;
+                  final leftActive = isDraggingLeft && caps.isDismiss;
+                  final rightActive = isDraggingRight && caps.isDismiss;
+                  final leftColor = leftActive
+                      ? (caps.allowLeft
+                          ? const Color(0xFF10B981)
+                          : Colors.orangeAccent)
+                      : colorScheme.onSurface.withValues(
+                          alpha: caps.allowLeft ? 0.5 : 0.3,
+                        );
+                  final rightColor = rightActive
+                      ? (caps.allowRight
+                          ? const Color(0xFF10B981)
+                          : Colors.orangeAccent)
+                      : colorScheme.onSurface.withValues(
+                          alpha: caps.allowRight ? 0.5 : 0.3,
+                        );
+
+                  if (!caps.isDismiss) {
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          widget.queueSetup.dragBehaviorType == Disabled
+                              ? Icons.block_rounded
+                              : Icons.open_with_rounded,
+                          size: 11,
+                          color: colorScheme.onSurface.withValues(alpha: 0.5),
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            _simulationBanner ?? 'DRAG: $_behaviorLabel',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              color: _simulationBanner != null
+                                  ? activeColor
+                                  : colorScheme.onSurface
+                                      .withValues(alpha: 0.55),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+
                   return Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -399,23 +581,23 @@ class _InteractiveGestureCanvasState extends State<_InteractiveGestureCanvas>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.snooze_rounded,
+                            caps.allowLeft
+                                ? Icons.swipe_left_rounded
+                                : Icons.block_rounded,
                             size: 11,
-                            color: isSnooze
-                                ? const Color(0xFFF59E0B)
-                                : colorScheme.onSurface.withValues(alpha: 0.45),
+                            color: leftColor,
                           ),
                           const SizedBox(width: 3),
                           Text(
-                            isCompact ? '← SNOOZE' : '← SNOOZE (5s)',
+                            caps.allowLeft
+                                ? (isCompact ? '←' : '← DISMISS')
+                                : '← LOCKED',
                             style: TextStyle(
                               fontSize: 9,
-                              fontWeight:
-                                  isSnooze ? FontWeight.w800 : FontWeight.w600,
-                              color: isSnooze
-                                  ? const Color(0xFFF59E0B)
-                                  : colorScheme.onSurface
-                                      .withValues(alpha: 0.5),
+                              fontWeight: leftActive
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: leftColor,
                             ),
                           ),
                         ],
@@ -427,9 +609,12 @@ class _InteractiveGestureCanvasState extends State<_InteractiveGestureCanvas>
                             _simulationBanner ??
                                 (_isDragging
                                     ? '${(progress * 100).toInt()}% THRESHOLD'
-                                    : (isCompact
-                                        ? 'TEST DRAG'
-                                        : 'DRAG TO TEST')),
+                                    : (widget.draft.permanent
+                                        ? 'LOCKED (PERMANENT)'
+                                        : (caps.verticalHint ??
+                                            (isCompact
+                                                ? 'TEST SWIPE'
+                                                : 'SWIPE TO DISMISS')))),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,
@@ -449,24 +634,22 @@ class _InteractiveGestureCanvasState extends State<_InteractiveGestureCanvas>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'DISMISS →',
+                            caps.allowRight ? 'DISMISS →' : 'LOCKED →',
                             style: TextStyle(
                               fontSize: 9,
-                              fontWeight:
-                                  isDismiss ? FontWeight.w800 : FontWeight.w600,
-                              color: isDismiss
-                                  ? const Color(0xFF10B981)
-                                  : colorScheme.onSurface
-                                      .withValues(alpha: 0.5),
+                              fontWeight: rightActive
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: rightColor,
                             ),
                           ),
                           const SizedBox(width: 3),
                           Icon(
-                            Icons.check_circle_outline,
+                            caps.allowRight
+                                ? Icons.swipe_right_rounded
+                                : Icons.block_rounded,
                             size: 11,
-                            color: isDismiss
-                                ? const Color(0xFF10B981)
-                                : colorScheme.onSurface.withValues(alpha: 0.45),
+                            color: rightColor,
                           ),
                         ],
                       ),
@@ -486,20 +669,20 @@ class _InteractiveGestureCanvasState extends State<_InteractiveGestureCanvas>
                       Container(
                         color: colorScheme.onSurface.withValues(alpha: 0.08),
                       ),
-                      if (isDismiss)
+                      if (isDraggingRight)
                         Align(
                           alignment: Alignment.centerLeft,
                           child: FractionallySizedBox(
                             widthFactor: progress,
-                            child: Container(color: const Color(0xFF10B981)),
+                            child: Container(color: activeColor),
                           ),
                         )
-                      else if (isSnooze)
+                      else if (isDraggingLeft)
                         Align(
                           alignment: Alignment.centerRight,
                           child: FractionallySizedBox(
                             widthFactor: progress,
-                            child: Container(color: const Color(0xFFF59E0B)),
+                            child: Container(color: activeColor),
                           ),
                         ),
                     ],
@@ -596,10 +779,10 @@ class _CardCanvas extends StatelessWidget {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.push_pin, size: 9, color: Colors.amber),
+                      Icon(Icons.lock_outline, size: 9, color: Colors.amber),
                       SizedBox(width: 3),
                       Text(
-                        'PINNED',
+                        'PERMANENT',
                         style: TextStyle(
                           fontSize: 8.5,
                           fontWeight: FontWeight.bold,
@@ -627,9 +810,11 @@ class _CardCanvas extends StatelessWidget {
                 ),
           ),
 
-          // Action Buttons (if configured)
-          if (draft.actionStyle != NotificationActionStyle.none &&
-              draft.actionStyle != NotificationActionStyle.onTap) ...[
+          // Action Buttons (draft override or inherited channel defaults)
+          if (_hasFooterActions(
+            draft.actionStyle,
+            channelSetup.actionsPreset,
+          )) ...[
             const SizedBox(height: 10),
             Align(
               alignment: Alignment.centerRight,
@@ -637,36 +822,11 @@ class _CardCanvas extends StatelessWidget {
                 spacing: 6,
                 runSpacing: 4,
                 alignment: WrapAlignment.end,
-                children: [
-                  if (draft.actionStyle == NotificationActionStyle.button)
-                    _PreviewActionChip(
-                      label: draft.actionLabel.toUpperCase(),
-                      foregroundColor: theme.foregroundColor,
-                    ),
-                  if (draft.actionStyle == NotificationActionStyle.reply ||
-                      draft.actionStyle == NotificationActionStyle.multiAction)
-                    _PreviewActionChip(
-                      label: 'REPLY',
-                      icon: Icons.reply_rounded,
-                      foregroundColor: theme.foregroundColor,
-                    ),
-                  if (draft.actionStyle == NotificationActionStyle.snooze ||
-                      draft.actionStyle ==
-                          NotificationActionStyle.snoozePresets ||
-                      draft.actionStyle == NotificationActionStyle.multiAction)
-                    _PreviewActionChip(
-                      label: 'SNOOZE',
-                      icon: Icons.snooze_rounded,
-                      foregroundColor: theme.foregroundColor,
-                    ),
-                  if (draft.actionStyle == NotificationActionStyle.pin ||
-                      draft.actionStyle == NotificationActionStyle.multiAction)
-                    _PreviewActionChip(
-                      label: 'PIN',
-                      icon: Icons.push_pin_outlined,
-                      foregroundColor: theme.foregroundColor,
-                    ),
-                ],
+                children: _buildPreviewActionChips(
+                  draft: draft,
+                  channelPreset: channelSetup.actionsPreset,
+                  foregroundColor: theme.foregroundColor,
+                ),
               ),
             ),
           ],
@@ -736,6 +896,95 @@ class _CardCanvas extends StatelessWidget {
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
+
+bool _hasFooterActions(
+  final NotificationActionStyle style,
+  final ChannelActionsPreset channelPreset,
+) =>
+    switch (style) {
+      NotificationActionStyle.none =>
+        channelPreset != ChannelActionsPreset.none,
+      NotificationActionStyle.suppressed ||
+      NotificationActionStyle.onTap =>
+        false,
+      NotificationActionStyle.button ||
+      NotificationActionStyle.pin ||
+      NotificationActionStyle.snooze ||
+      NotificationActionStyle.snoozePresets ||
+      NotificationActionStyle.reply ||
+      NotificationActionStyle.multiAction =>
+        true,
+    };
+
+List<Widget> _buildPreviewActionChips({
+  required final NotificationDraft draft,
+  required final ChannelActionsPreset channelPreset,
+  required final Color foregroundColor,
+}) {
+  if (draft.actionStyle == NotificationActionStyle.none) {
+    return switch (channelPreset) {
+      ChannelActionsPreset.none => const [],
+      ChannelActionsPreset.pin => [
+          _PreviewActionChip(
+            label: 'PIN',
+            icon: Icons.push_pin_outlined,
+            foregroundColor: foregroundColor,
+          ),
+        ],
+      ChannelActionsPreset.snoozePresets => [
+          _PreviewActionChip(
+            label: 'SNOOZE',
+            icon: Icons.snooze_rounded,
+            foregroundColor: foregroundColor,
+          ),
+        ],
+      ChannelActionsPreset.acknowledge => [
+          _PreviewActionChip(
+            label: 'OK',
+            foregroundColor: foregroundColor,
+          ),
+        ],
+      ChannelActionsPreset.reply => [
+          _PreviewActionChip(
+            label: 'REPLY',
+            icon: Icons.reply_rounded,
+            foregroundColor: foregroundColor,
+          ),
+        ],
+    };
+  }
+
+  return [
+    if (draft.actionStyle == NotificationActionStyle.button)
+      _PreviewActionChip(
+        label: draft.actionLabel.toUpperCase(),
+        foregroundColor: foregroundColor,
+        emphasis: draft.actionEmphasis,
+      ),
+    if (draft.actionStyle == NotificationActionStyle.reply ||
+        draft.actionStyle == NotificationActionStyle.multiAction)
+      _PreviewActionChip(
+        label: 'REPLY',
+        icon: Icons.reply_rounded,
+        foregroundColor: foregroundColor,
+      ),
+    if (draft.actionStyle == NotificationActionStyle.snooze ||
+        draft.actionStyle == NotificationActionStyle.snoozePresets ||
+        draft.actionStyle == NotificationActionStyle.multiAction)
+      _PreviewActionChip(
+        label: 'SNOOZE',
+        icon: Icons.snooze_rounded,
+        foregroundColor: foregroundColor,
+      ),
+    if (draft.actionStyle == NotificationActionStyle.pin ||
+        draft.actionStyle == NotificationActionStyle.multiAction)
+      _PreviewActionChip(
+        label: 'PIN',
+        icon: Icons.push_pin_outlined,
+        foregroundColor: foregroundColor,
+      ),
+  ];
+}
 
 class _ShapeClipper extends CustomClipper<Path> {
   const _ShapeClipper(this.shape);
@@ -812,39 +1061,58 @@ class _PreviewActionChip extends StatelessWidget {
     required this.label,
     required this.foregroundColor,
     this.icon,
+    this.emphasis = NotificationActionEmphasis.standard,
   });
 
   final String label;
   final Color foregroundColor;
   final IconData? icon;
+  final NotificationActionEmphasis emphasis;
 
   @override
-  Widget build(final BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: foregroundColor.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: foregroundColor.withValues(alpha: 0.3),
-          ),
+  Widget build(final BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final Color effectiveColor = switch (emphasis) {
+      NotificationActionEmphasis.destructive => colorScheme.error,
+      NotificationActionEmphasis.primary ||
+      NotificationActionEmphasis.standard =>
+        foregroundColor,
+    };
+    final double bgAlpha = switch (emphasis) {
+      NotificationActionEmphasis.primary => 0.24,
+      NotificationActionEmphasis.destructive => 0.16,
+      NotificationActionEmphasis.standard => 0.15,
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: effectiveColor.withValues(alpha: bgAlpha),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: effectiveColor.withValues(alpha: 0.35),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 11, color: foregroundColor),
-              const SizedBox(width: 4),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.5,
-                color: foregroundColor,
-              ),
-            ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 11, color: effectiveColor),
+            const SizedBox(width: 4),
           ],
-        ),
-      );
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: emphasis == NotificationActionEmphasis.primary
+                  ? FontWeight.w900
+                  : FontWeight.w800,
+              letterSpacing: 0.5,
+              color: effectiveColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

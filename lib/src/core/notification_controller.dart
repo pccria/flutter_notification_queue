@@ -189,7 +189,7 @@ class NotificationController {
   }
 
   /// The current version of the flutter_notification_queue package.
-  static const String version = '0.8.0-dev';
+  static const String version = '0.8.0';
 
   /// The configuration manager for this controller instance.
   @internal
@@ -432,6 +432,8 @@ class NotificationController {
 
   /// Updates an active or pending notification by [id] in place.
   ///
+  /// Pass non-null [actions] (including `const []`) to replace the current
+  /// footer actions, or omit it to preserve them.
   /// Set [resetTimer] to `true` to restart the auto-dismiss timer.
   /// Returns `true` if the notification was found and updated.
   bool update(

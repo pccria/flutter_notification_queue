@@ -173,6 +173,24 @@ class _TileContent extends StatelessWidget {
                     ),
                   ),
             ),
+            const SizedBox(height: 12),
+            StudioDropdownTile<ChannelActionsPreset>(
+              label: 'DEFAULT ACTIONS',
+              value: setup.actionsPreset,
+              items: ChannelActionsPreset.values,
+              itemLabel: (final e) => e.label.toUpperCase(),
+              onChanged: (final v) {
+                if (v == null) {
+                  return;
+                }
+                context.read<SetupBloc>().add(
+                      UpdateChannel(
+                        setup.name,
+                        setup.copyWith(actionsPreset: v),
+                      ),
+                    );
+              },
+            ),
             const SizedBox(height: 8),
             StudioToggleTile(
               label: 'ENABLED',

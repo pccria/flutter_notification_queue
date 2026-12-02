@@ -3,8 +3,8 @@ part of 'behaviors.dart';
 /// Defines the tap interaction behavior for notifications.
 ///
 /// Set at the `NotificationQueue` level to establish a default for all
-/// notifications in that queue. Individual `NotificationWidget`s can override
-/// this via their own `tapBehavior` field.
+/// notifications in that queue. Individual `AppNotification` payloads can
+/// override this via `AppNotification.tapBehavior`.
 ///
 /// Available behaviors:
 /// - [TapToDismiss] — tapping dismisses the notification (default)
@@ -12,14 +12,15 @@ part of 'behaviors.dart';
 /// - [TapToAct] — tapping fires a developer-provided callback
 /// - [TapDisabled] — tapping produces no effect
 sealed class TapBehavior {
+  /// Base constructor for [TapBehavior] variants.
   const TapBehavior();
 }
 
 /// Tapping the notification dismisses it.
 ///
-/// This is the backward-compatible default, preserving the behavior that
-/// previously existed when using `NotificationAction.onTap`.
+/// This is the default behavior on `NotificationQueue`.
 final class TapToDismiss extends TapBehavior {
+  /// Creates a tap-to-dismiss behavior.
   const TapToDismiss();
 }
 
@@ -31,29 +32,30 @@ final class TapToDismiss extends TapBehavior {
 ///
 /// The notification is **not** dismissed on tap.
 final class TapToExpand extends TapBehavior {
+  /// Creates a tap-to-expand behavior.
   const TapToExpand();
 }
 
 /// Tapping the notification fires a developer-provided callback.
 ///
-/// The notification is **not** automatically dismissed — the developer controls
-/// lifecycle explicitly. To dismiss after the callback, use the notification
-/// reference from the outer scope, or call `notification.dismiss()` if you
-/// have access to it.
+/// When [dismissOnAct] is `true` (the default), the notification dismisses
+/// automatically after [onTap] runs. Set `dismissOnAct: false` to keep the
+/// notification on screen and manage dismissal manually via its handle.
 ///
 /// Example:
 /// ```dart
-/// final myNotification = NotificationWidget(message: 'Hello');
-///
-/// // In your queue setup:
-/// NotificationQueue(
-///   tapBehavior: TapToAct(onTap: () {
-///     openDetailSheet();
-///     myNotification.dismiss();
-///   }),
-/// )
+/// controller.show(
+///   AppNotification(
+///     message: 'Review required',
+///     tapBehavior: TapToAct(
+///       onTap: openDetailSheet,
+///       dismissOnAct: true,
+///     ),
+///   ),
+/// );
 /// ```
 final class TapToAct extends TapBehavior {
+  /// Creates a tap-to-act behavior that invokes [onTap].
   const TapToAct({
     required this.onTap,
     this.dismissOnAct = true,
@@ -62,7 +64,7 @@ final class TapToAct extends TapBehavior {
   /// Called when the user taps the notification.
   final VoidCallback onTap;
 
-  /// Whether the notification should be dismissed automatically after `onTap`
+  /// Whether the notification should be dismissed automatically after [onTap]
   /// fires.
   ///
   /// Defaults to `true` to align with standard mobile and desktop operating
@@ -76,5 +78,6 @@ final class TapToAct extends TapBehavior {
 /// Use this when the notification card is purely informational and should not
 /// respond to user taps at all.
 final class TapDisabled extends TapBehavior {
+  /// Creates a tap-disabled behavior.
   const TapDisabled();
 }

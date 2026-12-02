@@ -348,10 +348,17 @@ class DraggableTransitionsState extends State<DraggableTransitions>
         HapticFeedback.mediumImpact();
         widget.notification.key.currentState?.unfocus();
 
+        final dampedOffset = behavior.effectiveEgress.applyViscousDamping(
+          relativeOffset,
+          widget.notification.queue.position,
+        );
+        final deltaCorrection = dampedOffset - relativeOffset;
+
         setState(() {
           _flightData = _FlightData(
-            startOffset: details.offset,
+            startOffset: details.offset + deltaCorrection,
             velocity: details.velocity,
+            relativeDisplacement: dampedOffset,
             cardSize: cardSize,
             behavior: behavior,
           );
@@ -598,6 +605,7 @@ class DraggableTransitionsState extends State<DraggableTransitions>
     return EgressFlightOverlay(
       startOffset: data.startOffset,
       velocity: data.velocity,
+      relativeDisplacement: data.relativeDisplacement,
       cardSize: data.cardSize,
       position: widget.notification.queue.position,
       behavior: data.behavior,
@@ -703,12 +711,14 @@ class _FlightData {
   const _FlightData({
     required this.startOffset,
     required this.velocity,
+    required this.relativeDisplacement,
     required this.cardSize,
     required this.behavior,
   });
 
   final Offset startOffset;
   final Velocity velocity;
+  final Offset relativeDisplacement;
   final Size cardSize;
   final Dismiss behavior;
 }

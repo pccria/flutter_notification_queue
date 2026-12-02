@@ -199,8 +199,8 @@ class AppNotification {
   final bool permanent;
   final bool initialIsPinned;
   final DateTime? snoozedAt;
-  final NotificationBuilder? builder;
-  final NotificationAction? action;
+  final List<NotificationAction>? actions;
+  final NotificationContextMenuBuilder? contextMenuBuilder;
 }
 ```
 
@@ -500,7 +500,6 @@ final class NotificationReordered extends NotificationEvent { ... }
 final class NotificationSnoozed extends NotificationEvent { ... }
 final class NotificationPinned extends NotificationEvent { ... }
 final class NotificationUnpinned extends NotificationEvent { ... }
-final class NotificationCustomActionTriggered extends NotificationEvent { ... }
 final class NotificationGroupExpanded extends NotificationEvent { ... }
 final class NotificationGroupCollapsed extends NotificationEvent { ... }
 final class NotificationGroupDismissed extends NotificationEvent { ... }
@@ -994,36 +993,58 @@ The major evolutionary phases across FNQ's history and active exploration:
   `QueueStasisManager` and `QueueA11yAnnouncer` delegates; `QueuePaused` /
   `QueueResumed` telemetry; Studio multi-tenant split-viewport validation.
 
-### Architecture Decomposition & Legacy Gesture Purge: v0.8.0-dev (Active)
+### Architecture Decomposition & Legacy Gesture Purge: v0.8.0 (Completed)
 - **Architectural Shift**: Coordinator/widget modularization, internal spatial
-  plugin consolidation without public API churn, and removal of colliding
-  screen-edge drag machinery.
+  plugin consolidation without public API churn, egress policy rationalization,
+  and removal of colliding screen-edge drag machinery.
 - **Key Decisions & Deliverables**:
-  1. **Purged Legacy Edge-Drag Targets**: Removed `DismissZone`,
-     `DismissalTargets` (~916 LOC), `DismissFeedbackOverlay` (~267 LOC), plus
-     experimental edge-drag intents (`Pin`, `Snooze`, `CustomAction`) and
-     `IntentTargets` (~953 LOC).
+  1. **Purged Legacy Edge-Drag Targets & Orphaned Hooks**: Removed
+     `DismissZone`, `DismissalTargets` (~916 LOC), `DismissFeedbackOverlay`
+     (~267 LOC), experimental edge-drag intents (`Pin`, `Snooze`,
+     `CustomAction`), `IntentTargets` (~953 LOC), and no-op
+     `NotificationBuilder` / `NotificationCustomActionTriggered`.
   2. **Unified Internal Spatial Engine**: Consolidated `ReorderGesturePlugin`,
      `RelocateGesturePlugin`, and `ReorderRelocateGesturePlugin` into one
      internal `SpatialMovementGesturePlugin`, preserving the established public
      `Reorder`, `Relocate`, and `ReorderAndRelocate` classes (`zero` new public
      spatial class churn; unique `String` channel names retained without extra
      token wrappers).
-  3. **Coordinator & Widget Decomposition**: Extracted `QueueRelocationEngine`
+  3. **Rationalized `DismissEgress` & Physical Flight**: Simplified `DismissEgress`
+     to `horizontal`, `outward`, and `any`, fixed `EgressFlightOverlay`
+     zero-velocity direction bias, aligned viscous drag handoff, and added a
+     `120 px` vertical extent floor with continuous diagonal progress.
+  4. **Coordinator & Widget Decomposition**: Extracted `QueueRelocationEngine`
      from `QueueCoordinator` and decomposed `NotificationWidgetState` into
      internal subcomponents (`NotificationProgressBar`, `NotificationCardHeader`,
-     `NotificationCardActions`, `NotificationSwipeDismissible`).
-  4. **Dormant Geometry Primitives (`EdgeDropZone`)**: Kept
+     `NotificationCardActions`, `NotificationSwipeDismissible`). Wired
+     `NotificationChannel.vibrate` (`false` by default) to `HapticFeedback`.
+  5. **Dormant Geometry Primitives (`EdgeDropZone`)**: Kept
      `lib/src/notification/interaction/zones/edges.dart` (`Left/Right/Top/
      BottomEdgeDropZone`) and its unit suite (`zone_unit_test.dart`) intact
      even though it has zero active `lib/` callers after the edge-drag purge,
      preserving verified screen-edge hit/hysteresis math for potential future
      edge-anchored UI features.
-  5. **Sealed Card Actions (`R-05`, Completed)**: With drag-to-pin/snooze
+  6. **Sealed Card Actions (`R-05` & `R-12`, Completed)**: With drag-to-pin/snooze
      retired to eliminate gesture collision with `Dismiss`, implemented the
-     sealed `NotificationAction` hierarchy (`Button`, `Pin`, `Snooze`, `Reply`),
-     `NotificationChannel.defaultActions` cascade, and inline footer UX powered
-     by `TimerPauseReason.action`.
+     sealed `NotificationAction` hierarchy (`Button`, `Pin`, `Snooze` +
+     `Snooze.presets([...])`, `Reply`), `NotificationChannel.defaultActions`
+     cascade, and inline footer UX powered by `TimerPauseReason.action`,
+     including blank-reply send disabling, context-menu & `Semantics` parity,
+     and touch long-press context menu access when drag is `Disabled`.
+
+### Action Maturation, L10n & Hardening: v0.8.x (Planned)
+- **Track Reference**: `M-01`–`M-05` in [`doc/roadmap.md`](../roadmap.md).
+- **Planned Refinements**:
+  1. Mirror custom `Pin(label, unpinLabel, icon)` fields into the built-in
+     context menu and `Semantics.customSemanticsActions` (`M-01`), and focus
+     the first `_InlineSnoozePicker` duration chip on open (`M-04`).
+  2. Centralize hardcoded English UI/accessibility strings (`Cancel`, `Pin`,
+     `Snooze`, `Copy Message`, `Dismiss`, `Expand`/`Collapse`, duration
+     suffixes) into a single localization delegate (`M-02`).
+  3. Protect `NotificationAction.focusNode` when actions are shared across
+     multiple active cards via `NotificationChannel.defaultActions`, preserve
+     inline reply/snooze UI across `controller.update(...)` rebuilds (`M-03`),
+     and formalize action cardinality & pointer-kind boundaries (`M-05`).
 
 ### Native Multi-Window & 1:N Multi-View Coordination: v0.9.x+ (Exploratory)
 - **Architectural Shift**: First-class multi-view orchestration.

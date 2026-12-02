@@ -48,7 +48,8 @@ For complete technical specifications, consult the dedicated guides:
 - **Behavior**:
   - Validates configuration on startup (uniqueness, boundaries).
   - Provides default fallback channels when requested items are missing.
-  - Immutable state once constructed by the controller.
+  - Exposes read-only configuration snapshots and supports atomic in-place
+    updates via `NotificationController.reconfigure(...)`.
 
 ### 2.4. QueueCoordinator (Lifecycle Coordinator)
 - **Role**: Dynamic runtime state manager and layout bridge.

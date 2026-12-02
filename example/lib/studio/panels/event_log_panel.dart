@@ -164,7 +164,6 @@ class _EventLogPanelState extends State<EventLogPanel> {
             event is NotificationReordered;
       case EventLogFilter.actions:
         return event is NotificationTapped ||
-            event is NotificationCustomActionTriggered ||
             event is NotificationPinned ||
             event is NotificationUnpinned ||
             event is NotificationSnoozed ||
@@ -865,12 +864,6 @@ class _InspectorDrawer extends StatelessWidget {
         map['ID'] = notification.id;
       case NotificationUnpinned(:final notification):
         map['ID'] = notification.id;
-      case NotificationCustomActionTriggered(
-          :final notification,
-          :final actionName,
-        ):
-        map['ID'] = notification.id;
-        map['Action'] = actionName;
       case NotificationGroupExpanded(:final groupKey, :final count):
         map['GroupKey'] = groupKey;
         map['Cards'] = '$count';
@@ -1007,18 +1000,6 @@ class _EventMeta {
                 ? const Color(0xFF6B7280)
                 : const Color(0xFF374151), // gray-500 : gray-700
             badge: 'unpinned',
-            subtitle: notification.title ?? notification.message,
-          ),
-        NotificationCustomActionTriggered(
-          :final notification,
-          :final actionName,
-        ) =>
-          _EventMeta(
-            label: 'Action',
-            color: isDark
-                ? const Color(0xFF10B981)
-                : const Color(0xFF047857), // emerald-500 : emerald-700
-            badge: actionName,
             subtitle: notification.title ?? notification.message,
           ),
         NotificationGroupExpanded(:final groupKey, :final count) => _EventMeta(

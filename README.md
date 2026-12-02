@@ -63,41 +63,52 @@ void main() {
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    // 1. Instantiate the controller with queues and channels
-    final controller = NotificationController(
-      channels: {
-        const NotificationChannel(
-          name: 'info',
-          position: QueuePosition.topRight,
-          theme: NotificationThemeData(color: Color(0xFF0EA5E9)),
-        ),
-        const NotificationChannel(
-          name: 'error',
-          position: QueuePosition.topRight,
-          theme: NotificationThemeData(color: Color(0xFFEF4444)),
-        ),
-      },
-      queues: {
-        const NotificationQueue(
-          position: QueuePosition.topRight,
-          maxStackSize: 3,
-          style: FilledQueueStyle(
-            borderRadius: BorderRadius.all(Radius.circular(12)),
-            elevation: 6,
-          ),
-        ),
-      },
-    );
+  State<MyApp> createState() => _MyAppState();
+}
 
+class _MyAppState extends State<MyApp> {
+  // 1. Keep the controller as State / DI-owned (not inside build())
+  late final NotificationController _controller = NotificationController(
+    channels: {
+      const NotificationChannel(
+        name: 'info',
+        position: QueuePosition.topRight,
+        theme: NotificationThemeData(color: Color(0xFF0EA5E9)),
+      ),
+      const NotificationChannel(
+        name: 'error',
+        position: QueuePosition.topRight,
+        theme: NotificationThemeData(color: Color(0xFFEF4444)),
+      ),
+    },
+    queues: {
+      const NotificationQueue(
+        position: QueuePosition.topRight,
+        maxStackSize: 3,
+        style: FilledQueueStyle(
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+          elevation: 6,
+        ),
+      ),
+    },
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return MaterialApp(
       // 2. Attach NotificationScope at the root builder
       builder: (context, child) => NotificationScope(
-        controller: controller,
+        controller: _controller,
         child: child!,
       ),
       home: const HomeScreen(),
@@ -201,7 +212,7 @@ AppNotification(
   channelName: 'info',
   actions: [
     Reply(onSubmitted: (text) => sendReply(text)),
-    const Snooze(presets: [Duration(minutes: 5), Duration(minutes: 15)]),
+    const Snooze.presets([Duration(minutes: 5), Duration(minutes: 15)]),
     const Pin(),
     Button(
       label: 'Copy ID',
@@ -266,10 +277,8 @@ AppNotification(
 FNQ provides sophisticated pointer and touch gesture handling configured at the queue level via `dragBehavior` and `longPressDragBehavior`:
 
 * **`Dismiss`**: Card-centric directional swipe dismissal. Configurable via `DismissEgress` strategies:
-  * `DismissEgress.horizontal()`: Swipe left or right off the screen (default).
-  * `DismissEgress.natural()`: Anchor-aware swipe in the natural direction away from screen center (e.g., right for right queues, left for left queues).
-  * `DismissEgress.outward()`: Swipes outward towards nearest screen boundary.
-  * `DismissEgress.cross()`: Swipes across the screen towards the interior.
+  * `DismissEgress.horizontal({allowLeft, allowRight})`: Swipe left or right off the screen (default).
+  * `DismissEgress.outward()`: Push toward the display edge(s) adjacent to the queue anchor (up for `topCenter`, down for `bottomCenter`, left/right for center sides, either adjacent bezel for corners).
   * `DismissEgress.any()`: Unconstrained omni-directional swipe dismissal.
   * *Sensory & Physics*: Features dual-threshold commitment (`dismissThreshold` displacement fraction + ballistic `escapeVelocity`), dynamic angular tilt (`enableTilt: true`), in-slot reveal underlay (`showUnderlay: true`), and inertial momentum exit flight. Holding or dragging a card automatically pauses its auto-dismiss timer; cancelling resumes the countdown seamlessly.
 * **`Reorder`**: Live-shifting drag reordering within the stack featuring **Gravity-Well Hysteresis** to eliminate pointer wobble and **Selection Reticles** for drop slot feedback.
@@ -294,7 +303,7 @@ NotificationQueue(
 ```
 
 > [!NOTE]
-> **Egress Pathways**: Screen dismissal is driven by card-centric `Dismiss(egress: ...)` strategies via `DismissEgress` (`horizontal`, `natural`, `outward`, `cross`, `any`). The legacy `DismissZone` edge-docking parameters were permanently removed in `v0.8.0`. See the [v0.7 Migration Guide](doc/migration_v0_7.md).
+> **Egress Pathways**: Screen dismissal is driven by card-centric `Dismiss(egress: ...)` strategies via `DismissEgress` (`horizontal`, `outward`, `any`). The legacy `DismissZone` edge-docking parameters were permanently removed in `v0.8.0`. See the [v0.7 Migration Guide](doc/migration_v0_7.md).
 
 > [!TIP]
 > **Relocation Auto-Registration**: When target positions are defined in `Relocate.to({...})` or `ReorderAndRelocate.to(positions: {...})`, FNQ automatically registers sibling target queues, clones source queue styling, and configures self-inclusion so cards can return home.
@@ -315,7 +324,6 @@ NotificationQueue(
     stackStepOffset: 6.0,         // Pixels offset per background card
     stackScaleMultiplier: 0.05,   // Scale reduction per background card
     enableGroupSwipeDismiss: true,// Swipe top card or whole bundle
-    pauseTimersWhenExpanded: true,// Suspend timers while reading expanded deck
     countBehavior: const HiddenCount(), // '+N' hidden count, or TotalCount()
   ),
 )
@@ -491,6 +499,7 @@ NotificationQueue(
 | `FlutterNotificationQueue.events` | `controller.events` | Stable broadcast stream |
 
 For full step-by-step details, see the migration guides:
+* [**Upgrading to v0.8.0**](doc/migration_v0_8.md) (`DismissZone` & edge-intent removal, `DismissEgress` simplification, sealed `NotificationAction` migration)
 * [**Upgrading to v0.7.0**](doc/migration_v0_7.md) (Card-centric directional egress, timer stasis, queue stasis controls, atomic backlog purging, sub-viewport scoping)
 * [**Upgrading to v0.5.0**](doc/migration_v0_5.md) (Four architectural tiers, permanent queue relocation, `NotificationThemeData`)
 * [**Upgrading to v0.4.0**](doc/migration_v0_4.md) (Migration to `NotificationController` and `NotificationScope`)

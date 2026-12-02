@@ -115,6 +115,20 @@ class QueueWidgetState extends State<QueueWidget>
     return false;
   }
 
+  /// Whether any focused visible card currently owns Escape (e.g. inline
+  /// action composer/picker or open context menu).
+  bool get hasFocusedInteractiveNotification {
+    for (final item in _items) {
+      if (item.status != _ItemStatus.exiting) {
+        final state = item.widget.key.currentState;
+        if (state != null && state.isFocused && state.shouldYieldEscape) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   /// Shifts focus to the next visible card in this queue.
   void focusNext(final String currentId) {
     final visible =
@@ -538,6 +552,9 @@ class QueueWidgetState extends State<QueueWidget>
     final startupItems =
         _coordinator.consumeInitializationQueue(widget.queue.position);
     for (final item in startupItems) {
+      if (_pendingById.containsKey(item.id)) {
+        _pendingNotifications.removeWhere((final n) => n.id == item.id);
+      }
       _pendingNotifications.add(item);
       _pendingById[item.id] = item;
     }
@@ -1169,6 +1186,8 @@ class QueueWidgetState extends State<QueueWidget>
       value: 1.0,
     );
 
+    _purgeExitingById(entry.id);
+
     final itemState = _NotificationItemState(
       entry: entry,
       controller: controller,
@@ -1322,6 +1341,7 @@ class QueueWidgetState extends State<QueueWidget>
     while (_pendingNotifications.isNotEmpty) {
       final entry = _pendingNotifications.removeFirst();
       if (_canAdmitEntry(entry, simulatedActive)) {
+        _purgeExitingById(entry.id);
         _pendingById.remove(entry.id);
         final controller = AnimationController(
           vsync: this,
@@ -1557,6 +1577,15 @@ class QueueWidgetState extends State<QueueWidget>
     return item == _groupRepresentative(activeItems);
   }
 
+  void _purgeExitingById(final String id) {
+    for (int i = _items.length - 1; i >= 0; i--) {
+      if (_items[i].widget.id == id &&
+          _items[i].status == _ItemStatus.exiting) {
+        _removeItemImmediate(i, unregister: false);
+      }
+    }
+  }
+
   void _removeItemImmediate(final int index, {final bool unregister = true}) {
     if (index == -1 || index >= _items.length) {
       return;
@@ -1787,18 +1816,24 @@ class QueueWidgetState extends State<QueueWidget>
               ),
             );
           },
-          child: Column(
-            key: _listKey,
-            spacing: 0, // We handle spacing in the wrapper
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: widget.queue.mainAxisAlignment,
-            crossAxisAlignment: widget.queue.crossAxisAlignment,
-            verticalDirection: widget.queue.verticalDirection,
-            children: [
-              widget.queue.queueIndicatorBuilder?.call(pendingCount) ??
-                  const SizedBox.shrink(),
-              for (final block in blocks) _buildBlock(block, blocks),
-            ],
+          child: SingleChildScrollView(
+            primary: false,
+            physics: const NeverScrollableScrollPhysics(),
+            clipBehavior: Clip.none,
+            reverse: widget.queue.verticalDirection == VerticalDirection.up,
+            child: Column(
+              key: _listKey,
+              spacing: 0, // We handle spacing in the wrapper
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: widget.queue.mainAxisAlignment,
+              crossAxisAlignment: widget.queue.crossAxisAlignment,
+              verticalDirection: widget.queue.verticalDirection,
+              children: [
+                widget.queue.queueIndicatorBuilder?.call(pendingCount) ??
+                    const SizedBox.shrink(),
+                for (final block in blocks) _buildBlock(block, blocks),
+              ],
+            ),
           ),
         ),
       ),

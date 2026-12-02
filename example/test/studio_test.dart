@@ -30,6 +30,18 @@ void main() {
       expect(channel.theme, isNotNull);
       expect(channel.theme!.color, equals(const Color(0xFF6366F1)));
     });
+
+    test('toNotificationChannel propagates actionsPreset into defaultActions',
+        () {
+      const channelSetup = ChannelSetup(
+        name: 'reminders',
+        actionsPreset: ChannelActionsPreset.snoozePresets,
+      );
+      final channel = channelSetup.toNotificationChannel();
+      expect(channel.defaultActions, hasLength(1));
+      expect(channel.defaultActions.first, isA<Snooze>());
+      expect((channel.defaultActions.first as Snooze).presets, isNotEmpty);
+    });
   });
 
   group('QueueSetup Model & Mapping Tests', () {

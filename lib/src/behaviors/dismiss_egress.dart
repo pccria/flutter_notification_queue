@@ -1,5 +1,10 @@
 part of 'behaviors.dart';
 
+/// Minimum height baseline used when normalizing vertical dismiss distances
+/// so compact banners do not trigger accidental dismissals on short vertical
+/// movements.
+const double _kMinVerticalEgressExtent = 120.0;
+
 /// Defines directional pathways and spatial boundary policies along which a
 /// notification card can be dismissed via swipe or fling gestures.
 ///
@@ -10,12 +15,8 @@ part of 'behaviors.dart';
 /// Available egress policies:
 /// - [DismissEgress.horizontal] / [DismissEgressHorizontal] — swipe left or
 ///   right (default)
-/// - [DismissEgress.natural] / [DismissEgressNatural] — contextual exit matching
-///   the queue's screen position
-/// - [DismissEgress.outward] / [DismissEgressOutward] — swipe strictly outward
-///   toward the nearest display bezel
-/// - [DismissEgress.cross] / [DismissEgressCross] — natural vertical egress
-///   combined with horizontal swiping
+/// - [DismissEgress.outward] / [DismissEgressOutward] — swipe outward toward
+///   the display edge(s) adjacent to the queue anchor
 /// - [DismissEgress.any] / [DismissEgressAny] — omnidirectional flick or drag
 ///   away from rest origin
 ///
@@ -23,8 +24,8 @@ part of 'behaviors.dart';
 /// ```dart
 /// NotificationQueue(
 ///   position: QueuePosition.topCenter,
-///   dragBehavior: Dismiss(
-///     egress: const DismissEgress.natural(),
+///   dragBehavior: const Dismiss(
+///     egress: DismissEgress.outward(),
 ///     dismissThreshold: 0.35,
 ///     escapeVelocity: 550.0,
 ///   ),
@@ -40,40 +41,19 @@ sealed class DismissEgress {
     final bool allowRight,
   }) = DismissEgressHorizontal;
 
-  /// Dismisses along the natural egress direction corresponding to the queue's
-  /// spatial anchor on the screen.
+  /// Dismisses strictly outward toward the display edge(s) adjacent to the
+  /// queue's [QueuePosition] anchor.
   ///
-  /// * Top queues ([QueuePosition.topLeft], [QueuePosition.topCenter],
-  ///   [QueuePosition.topRight]): Swiping **upward** commits dismissal (plus
-  ///   outward horizontal egress for corner queues).
-  /// * Bottom queues ([QueuePosition.bottomLeft], [QueuePosition.bottomCenter],
-  ///   [QueuePosition.bottomRight]): Swiping **downward** commits dismissal
-  ///   (plus outward horizontal egress for corner queues).
-  /// * Center queues ([QueuePosition.centerLeft], [QueuePosition.centerRight]):
-  ///   Swiping **outward** toward the nearest screen bezel commits dismissal.
-  const factory DismissEgress.natural() = DismissEgressNatural;
-
-  /// Dismisses strictly outward toward the nearest display bezel based on the
-  /// queue's screen position.
-  ///
-  /// * Left-aligned queues ([QueuePosition.topLeft],
-  ///   [QueuePosition.centerLeft], [QueuePosition.bottomLeft]): Swiping
-  ///   **leftward** commits dismissal.
-  /// * Right-aligned queues ([QueuePosition.topRight],
-  ///   [QueuePosition.centerRight], [QueuePosition.bottomRight]): Swiping
-  ///   **rightward** commits dismissal.
-  /// * Center-aligned queues ([QueuePosition.topCenter],
-  ///   [QueuePosition.bottomCenter]): Both leftward and rightward swipes are
-  ///   permitted.
+  /// * Vertical edge centers ([QueuePosition.topCenter] /
+  ///   [QueuePosition.bottomCenter]): Swiping **upward** / **downward** commits
+  ///   dismissal; horizontal swipes are rubber-band damped.
+  /// * Horizontal edge centers ([QueuePosition.centerLeft] /
+  ///   [QueuePosition.centerRight]): Swiping **leftward** / **rightward**
+  ///   commits dismissal; vertical and inward swipes are damped.
+  /// * Corners ([QueuePosition.topLeft], [QueuePosition.topRight],
+  ///   [QueuePosition.bottomLeft], [QueuePosition.bottomRight]): Swiping toward
+  ///   either adjacent bezel commits dismissal; inward drags are damped.
   const factory DismissEgress.outward() = DismissEgressOutward;
-
-  /// Dismisses along either the queue's natural vertical egress direction or
-  /// either horizontal direction (Android Heads-Up notification model).
-  ///
-  /// * For top queues: Swiping **up**, **left**, or **right** dismisses.
-  /// * For bottom queues: Swiping **down**, **left**, or **right** dismisses.
-  /// * For center queues: Swiping **left** or **right** dismisses.
-  const factory DismissEgress.cross() = DismissEgressCross;
 
   /// Dismisses when flicked or dragged past the threshold in any direction
   /// away from the queue origin.
@@ -125,22 +105,7 @@ sealed class DismissEgress {
     required final Size cardSize,
     required final QueuePosition position,
     final double distanceFraction = 0.40,
-  }) {
-    if (!allowsVector(offset, position)) {
-      return 0.0;
-    }
-    final effectiveWidth = cardSize.width > 0 ? cardSize.width : 300.0;
-    final effectiveHeight = cardSize.height > 0 ? cardSize.height : 80.0;
-    final isHorizontal = offset.dx.abs() >= offset.dy.abs();
-
-    if (isHorizontal) {
-      final target = effectiveWidth * distanceFraction;
-      return target > 0 ? (offset.dx.abs() / target) : 0.0;
-    } else {
-      final target = effectiveHeight * distanceFraction;
-      return target > 0 ? (offset.dy.abs() / target) : 0.0;
-    }
-  }
+  });
 
   /// Evaluates whether the user's gesture satisfies either the relative
   /// displacement threshold or the escape velocity threshold along an allowable
@@ -149,8 +114,8 @@ sealed class DismissEgress {
   /// Returns `true` if:
   /// 1. The ballistic release [velocity] exceeds [escapeVelocity] in an allowed
   ///    direction, OR
-  /// 2. The relative travel along an allowed axis exceeds [distanceFraction] of
-  ///    the card's dimension.
+  /// 2. The normalized progress along allowed axes reaches `1.0` (`>=
+  ///    distanceFraction`).
   bool isCommit({
     required final Offset offset,
     required final Velocity velocity,
@@ -159,8 +124,6 @@ sealed class DismissEgress {
     final double distanceFraction = 0.40,
     final double escapeVelocity = 600.0,
   }) {
-    final effectiveWidth = cardSize.width > 0 ? cardSize.width : 300.0;
-    final effectiveHeight = cardSize.height > 0 ? cardSize.height : 80.0;
     final velPixels = velocity.pixelsPerSecond;
 
     // 1. Velocity Fling Evaluation (Priority Throw)
@@ -170,19 +133,26 @@ sealed class DismissEgress {
     }
 
     // 2. Relative Displacement Evaluation
-    if (!allowsVector(offset, position)) {
-      return false;
-    }
-
-    final isHorizontal = offset.dx.abs() >= offset.dy.abs();
-    if (isHorizontal) {
-      final ratio = offset.dx.abs() / effectiveWidth;
-      return ratio >= distanceFraction;
-    } else {
-      final ratio = offset.dy.abs() / effectiveHeight;
-      return ratio >= distanceFraction;
-    }
+    return calculateProgress(
+          offset: offset,
+          cardSize: cardSize,
+          position: position,
+          distanceFraction: distanceFraction,
+        ) >=
+        1.0;
   }
+}
+
+double _horizontalTarget(final Size cardSize, final double distanceFraction) {
+  final width = cardSize.width > 0 ? cardSize.width : 300.0;
+  return width * distanceFraction;
+}
+
+double _verticalTarget(final Size cardSize, final double distanceFraction) {
+  final height = cardSize.height > 0 ? cardSize.height : 80.0;
+  final effectiveHeight =
+      height < _kMinVerticalEgressExtent ? _kMinVerticalEgressExtent : height;
+  return effectiveHeight * distanceFraction;
 }
 
 /// Dismisses via horizontal swipe along either the left or right egress tracks.
@@ -230,16 +200,33 @@ final class DismissEgressHorizontal extends DismissEgress {
     final effectiveDy = DismissEgress.dampAxis(offset.dy);
     return Offset(effectiveDx, effectiveDy);
   }
+
+  @override
+  double calculateProgress({
+    required final Offset offset,
+    required final Size cardSize,
+    required final QueuePosition position,
+    final double distanceFraction = 0.40,
+  }) {
+    if (!allowsVector(offset, position)) {
+      return 0.0;
+    }
+    final target = _horizontalTarget(cardSize, distanceFraction);
+    return target > 0 ? (offset.dx.abs() / target) : 0.0;
+  }
 }
 
-/// Dismisses along the natural egress direction corresponding to the queue's
-/// spatial anchor on the screen.
+/// Dismisses outward toward the display edge(s) adjacent to the queue's
+/// [QueuePosition] anchor.
 ///
-/// For top queues, swiping upward exits off the top edge. For bottom queues,
-/// swiping downward exits off the bottom edge. Corner queues also permit
-/// outward horizontal egress toward the nearest side bezel.
-final class DismissEgressNatural extends DismissEgress {
-  const DismissEgressNatural();
+/// * Top/bottom center queues exit strictly vertically (`up` / `down`).
+/// * Left/right center queues exit strictly horizontally (`left` / `right`).
+/// * Corner queues permit exiting toward either adjacent display bezel.
+///
+/// Inward gestures are progressively damped with elastic resistance so cards
+/// cannot be dragged across the viewport interior.
+final class DismissEgressOutward extends DismissEgress {
+  const DismissEgressOutward();
 
   @override
   bool allowsVector(final Offset vector, final QueuePosition position) {
@@ -252,18 +239,22 @@ final class DismissEgressNatural extends DismissEgress {
     final isHorizontalDominant = dx.abs() >= dy.abs();
 
     return switch (position) {
-      QueuePosition.topLeft =>
-        (dy < 0 && !isHorizontalDominant) || (dx < 0 && isHorizontalDominant),
       QueuePosition.topCenter => dy < 0 && dy.abs() >= dx.abs() * 0.5,
-      QueuePosition.topRight =>
-        (dy < 0 && !isHorizontalDominant) || (dx > 0 && isHorizontalDominant),
-      QueuePosition.bottomLeft =>
-        (dy > 0 && !isHorizontalDominant) || (dx < 0 && isHorizontalDominant),
       QueuePosition.bottomCenter => dy > 0 && dy.abs() >= dx.abs() * 0.5,
-      QueuePosition.bottomRight =>
-        (dy > 0 && !isHorizontalDominant) || (dx > 0 && isHorizontalDominant),
       QueuePosition.centerLeft => dx < 0 && dx.abs() >= dy.abs() * 0.5,
       QueuePosition.centerRight => dx > 0 && dx.abs() >= dy.abs() * 0.5,
+      QueuePosition.topLeft => isHorizontalDominant
+          ? (dx < 0 && dy <= dx.abs() * 0.5)
+          : (dy < 0 && dx <= dy.abs() * 0.5),
+      QueuePosition.topRight => isHorizontalDominant
+          ? (dx > 0 && dy <= dx.abs() * 0.5)
+          : (dy < 0 && -dx <= dy.abs() * 0.5),
+      QueuePosition.bottomLeft => isHorizontalDominant
+          ? (dx < 0 && -dy <= dx.abs() * 0.5)
+          : (dy > 0 && dx <= dy.abs() * 0.5),
+      QueuePosition.bottomRight => isHorizontalDominant
+          ? (dx > 0 && -dy <= dx.abs() * 0.5)
+          : (dy > 0 && -dx <= dy.abs() * 0.5),
     };
   }
 
@@ -290,115 +281,46 @@ final class DismissEgressNatural extends DismissEgress {
     final effectiveDy = allowDy ? dy : DismissEgress.dampAxis(dy);
     return Offset(effectiveDx, effectiveDy);
   }
-}
-
-/// Dismisses strictly outward toward the nearest display bezel based on the
-/// queue's screen position.
-///
-/// Prevents throwing a left-docked notification across the entire screen to the
-/// right, or a right-docked notification across to the left.
-final class DismissEgressOutward extends DismissEgress {
-  const DismissEgressOutward();
 
   @override
-  bool allowsVector(final Offset vector, final QueuePosition position) {
-    if (vector.dx == 0) {
-      return false;
-    }
-    if (vector.dx.abs() < vector.dy.abs() * 0.75) {
-      return false;
+  double calculateProgress({
+    required final Offset offset,
+    required final Size cardSize,
+    required final QueuePosition position,
+    final double distanceFraction = 0.40,
+  }) {
+    if (!allowsVector(offset, position)) {
+      return 0.0;
     }
 
-    return switch (position) {
+    final targetX = _horizontalTarget(cardSize, distanceFraction);
+    final targetY = _verticalTarget(cardSize, distanceFraction);
+
+    final double nx = switch (position) {
       QueuePosition.topLeft ||
       QueuePosition.centerLeft ||
       QueuePosition.bottomLeft =>
-        vector.dx < 0,
+        (offset.dx < 0 && targetX > 0) ? (-offset.dx / targetX) : 0.0,
       QueuePosition.topRight ||
       QueuePosition.centerRight ||
       QueuePosition.bottomRight =>
-        vector.dx > 0,
-      QueuePosition.topCenter || QueuePosition.bottomCenter => true,
+        (offset.dx > 0 && targetX > 0) ? (offset.dx / targetX) : 0.0,
+      QueuePosition.topCenter || QueuePosition.bottomCenter => 0.0,
     };
-  }
 
-  @override
-  Offset applyViscousDamping(
-    final Offset offset,
-    final QueuePosition position,
-  ) {
-    final dx = offset.dx;
-    final allowDx = switch (position) {
-      QueuePosition.topLeft ||
-      QueuePosition.centerLeft ||
-      QueuePosition.bottomLeft =>
-        dx < 0,
-      QueuePosition.topRight ||
-      QueuePosition.centerRight ||
-      QueuePosition.bottomRight =>
-        dx > 0,
-      QueuePosition.topCenter || QueuePosition.bottomCenter => true,
-    };
-    final effectiveDx = allowDx ? dx : DismissEgress.dampAxis(dx);
-    final effectiveDy = DismissEgress.dampAxis(offset.dy);
-    return Offset(effectiveDx, effectiveDy);
-  }
-}
-
-/// Dismisses along either the queue's natural vertical egress direction or
-/// either horizontal direction (Android Heads-Up notification model).
-///
-/// Provides maximum ergonomic flexibility for floating top and bottom HUDs.
-final class DismissEgressCross extends DismissEgress {
-  const DismissEgressCross();
-
-  @override
-  bool allowsVector(final Offset vector, final QueuePosition position) {
-    if (vector.distanceSquared == 0) {
-      return false;
-    }
-
-    final dx = vector.dx;
-    final dy = vector.dy;
-
-    // Horizontal swipe is always allowed
-    if (dx.abs() >= dy.abs() * 0.75) {
-      return true;
-    }
-
-    // Vertical swipe is allowed along the natural direction
-    return switch (position) {
+    final double ny = switch (position) {
       QueuePosition.topLeft ||
       QueuePosition.topCenter ||
       QueuePosition.topRight =>
-        dy < 0,
+        (offset.dy < 0 && targetY > 0) ? (-offset.dy / targetY) : 0.0,
       QueuePosition.bottomLeft ||
       QueuePosition.bottomCenter ||
       QueuePosition.bottomRight =>
-        dy > 0,
-      QueuePosition.centerLeft || QueuePosition.centerRight => false,
+        (offset.dy > 0 && targetY > 0) ? (offset.dy / targetY) : 0.0,
+      QueuePosition.centerLeft || QueuePosition.centerRight => 0.0,
     };
-  }
 
-  @override
-  Offset applyViscousDamping(
-    final Offset offset,
-    final QueuePosition position,
-  ) {
-    final dy = offset.dy;
-    final allowDy = switch (position) {
-      QueuePosition.topLeft ||
-      QueuePosition.topCenter ||
-      QueuePosition.topRight =>
-        dy < 0,
-      QueuePosition.bottomLeft ||
-      QueuePosition.bottomCenter ||
-      QueuePosition.bottomRight =>
-        dy > 0,
-      QueuePosition.centerLeft || QueuePosition.centerRight => false,
-    };
-    final effectiveDy = allowDy ? dy : DismissEgress.dampAxis(dy);
-    return Offset(offset.dx, effectiveDy);
+    return sqrt((nx * nx) + (ny * ny));
   }
 }
 
@@ -417,4 +339,21 @@ final class DismissEgressAny extends DismissEgress {
     final QueuePosition position,
   ) =>
       offset;
+
+  @override
+  double calculateProgress({
+    required final Offset offset,
+    required final Size cardSize,
+    required final QueuePosition position,
+    final double distanceFraction = 0.40,
+  }) {
+    if (!allowsVector(offset, position)) {
+      return 0.0;
+    }
+    final targetX = _horizontalTarget(cardSize, distanceFraction);
+    final targetY = _verticalTarget(cardSize, distanceFraction);
+    final nx = targetX > 0 ? (offset.dx.abs() / targetX) : 0.0;
+    final ny = targetY > 0 ? (offset.dy.abs() / targetY) : 0.0;
+    return sqrt((nx * nx) + (ny * ny));
+  }
 }

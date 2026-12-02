@@ -87,19 +87,6 @@ void main() {
       expect(overflow.toString(), contains('QueueOverflowed'));
     });
 
-    test('NotificationCustomActionTriggered constructor and toString', () {
-      final actionEvt = NotificationCustomActionTriggered(
-        notification: notifWidget,
-        actionName: 'archive',
-      );
-      expect(actionEvt.notification, equals(notifWidget));
-      expect(actionEvt.actionName, equals('archive'));
-      expect(
-        actionEvt.toString(),
-        contains('NotificationCustomActionTriggered'),
-      );
-    });
-
     test('Polymorphic notification accessor returns widget for item events',
         () {
       final notifWidget2 = NotificationWidget(
@@ -137,10 +124,6 @@ void main() {
         ),
         NotificationPinned(notification: notifWidget),
         NotificationUnpinned(notification: notifWidget),
-        NotificationCustomActionTriggered(
-          notification: notifWidget,
-          actionName: 'archive',
-        ),
       ];
 
       for (final event in itemEvents) {

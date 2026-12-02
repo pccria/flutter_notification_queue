@@ -11,7 +11,17 @@ class OnDrag {}
 
 class OnLongPress {}
 
+/// Base class for drag and long-press drag gesture behaviors configured on a
+/// `NotificationQueue` (or per notification).
+///
+/// Variants:
+/// - [Dismiss] — directional swipe/fling dismissal along [DismissEgress].
+/// - [Reorder] — in-queue slot reordering.
+/// - [Relocate] — cross-queue drag relocation to target [QueuePosition]s.
+/// - [ReorderAndRelocate] — local slot reordering plus cross-queue relocation.
+/// - [Disabled] — disables drag interaction for that gesture slot.
 sealed class QueueNotificationBehavior<T> {
+  /// Base constructor for queue notification drag behaviors.
   const QueueNotificationBehavior({
     required this.thresholdInPixels,
     this.springPhysics = const SpringPhysicsConfiguration.premium(),
@@ -21,17 +31,18 @@ sealed class QueueNotificationBehavior<T> {
           'kDefaultQueueBehaviorThreshold Pixels',
         );
 
-  /// Pixels left from the edge of the screen to trigger the behavior.
+  /// Proximity threshold (in logical pixels) used for target hit detection.
   final int thresholdInPixels;
 
   /// Configuration for physical spring simulations during snap-back.
   final SpringPhysicsConfiguration springPhysics;
 }
 
-/// Relocates the notification to the specified positions.
+/// Relocates the notification to one of the designated [positions].
 ///
-/// Moves the notification to the specified positions when the notification
-/// is dragged to the edge of the screen.
+/// Dragging a notification over a live destination queue target transfers the
+/// card into that queue's stack. When [permanent] is `true`, future traffic and
+/// active sibling cards migrate permanently to the destination anchor.
 final class Relocate<T> extends QueueNotificationBehavior<T> {
   const Relocate._({
     required this.positions,
@@ -40,6 +51,7 @@ final class Relocate<T> extends QueueNotificationBehavior<T> {
     super.springPhysics = const SpringPhysicsConfiguration.premium(),
   });
 
+  /// Creates a [Relocate] behavior targeting non-empty destination [positions].
   factory Relocate.to(
     final Set<QueuePosition> positions, {
     final bool permanent = false,
@@ -60,6 +72,7 @@ final class Relocate<T> extends QueueNotificationBehavior<T> {
     );
   }
 
+  /// Target [QueuePosition] anchors eligible to receive relocated cards.
   final Set<QueuePosition> positions;
 
   /// Whether relocating to a new position permanently redirects the queue
@@ -70,10 +83,10 @@ final class Relocate<T> extends QueueNotificationBehavior<T> {
 /// Dismisses the notification via directional swipe or ballistic fling
 /// gestures.
 ///
-/// Dismisses the notification when dragged or flicked past the displacement
-/// or escape velocity thresholds along allowed egress pathways configured by
-/// [egress].
+/// Dismisses the notification when dragged or flicked past [dismissThreshold]
+/// or [escapeVelocity] along allowed pathways configured by [egress].
 final class Dismiss<T> extends QueueNotificationBehavior<T> {
+  /// Creates a directional swipe-to-dismiss behavior.
   const Dismiss({
     super.thresholdInPixels = kDefaultQueueDragBehaviorThreshold,
     super.springPhysics = const SpringPhysicsConfiguration.premium(),
@@ -134,6 +147,7 @@ final class Dismiss<T> extends QueueNotificationBehavior<T> {
 /// notifications in the stack. Dropping onto a slot moves this notification
 /// to that index.
 final class Reorder<T> extends QueueNotificationBehavior<T> {
+  /// Creates an in-queue slot reordering behavior.
   const Reorder({
     super.thresholdInPixels = kDefaultQueueDragBehaviorThreshold,
     super.springPhysics = const SpringPhysicsConfiguration.premium(),
@@ -151,6 +165,8 @@ final class ReorderAndRelocate<T> extends QueueNotificationBehavior<T> {
     this.escapeThresholdInPixels = 80.0,
   });
 
+  /// Creates a hybrid [ReorderAndRelocate] behavior targeting non-empty
+  /// destination [positions].
   factory ReorderAndRelocate.to({
     required final Set<QueuePosition> positions,
     final bool permanent = false,
@@ -173,6 +189,7 @@ final class ReorderAndRelocate<T> extends QueueNotificationBehavior<T> {
     );
   }
 
+  /// Target [QueuePosition] anchors eligible to receive relocated cards.
   final Set<QueuePosition> positions;
 
   /// Whether relocating to a new position permanently redirects the queue
@@ -184,7 +201,9 @@ final class ReorderAndRelocate<T> extends QueueNotificationBehavior<T> {
   final double escapeThresholdInPixels;
 }
 
+/// Disables drag interaction for the associated gesture trigger.
 final class Disabled<T> extends QueueNotificationBehavior<T> {
+  /// Creates a disabled drag interaction behavior.
   const Disabled()
       : super(
           thresholdInPixels: kDefaultQueueDragBehaviorThreshold,
@@ -192,5 +211,8 @@ final class Disabled<T> extends QueueNotificationBehavior<T> {
         );
 }
 
+/// Drag behavior triggered on pointer long-press.
 typedef LongPressDragBehavior = QueueNotificationBehavior<OnLongPress>;
+
+/// Drag behavior triggered on immediate pointer drag/pan.
 typedef DragBehavior = QueueNotificationBehavior<OnDrag>;

@@ -1,6 +1,6 @@
 # Accessibility (A11y) & Keyboard Focus Traversal Specification
 
-> **Status**: Implemented (`v0.6.0-dev` — Task `F-06`)  
+> **Status**: Implemented (`v0.6.0` — Task `F-06`; expanded through `v0.8.0`)  
 > **Author**: FNQ Core Architecture Team  
 > **Category**: Accessibility, Keyboard Traversal & Enterprise Compliance
 
@@ -46,6 +46,8 @@ class NotificationA11yOptions {
     this.dismissKey = LogicalKeyboardKey.delete,
     this.escapeDismissesFocused = true,
     this.restoreFocusOnExit = true,
+    this.globalEscapeDismiss = true,
+    this.enableContextMenu = true,
   });
 
   /// Whether screen reader live announcements are enabled on notification arrival.
@@ -73,6 +75,14 @@ class NotificationA11yOptions {
   /// Whether focus returns to the previously focused app element after dismissing
   /// or exiting the notification stack.
   final bool restoreFocusOnExit;
+
+  /// Whether an unhandled Escape key globally dismisses the newest notification
+  /// when no notification card has focus.
+  final bool globalEscapeDismiss;
+
+  /// Whether context menus (right-click or keyboard shortcut) are enabled
+  /// on notification cards.
+  final bool enableContextMenu;
 }
 ```
 
@@ -112,8 +122,11 @@ Semantics(
   hint: 'Press Delete or Escape to dismiss. Press Tab to reach action buttons.',
   customSemanticsActions: {
     CustomSemanticsAction(label: 'Dismiss'): () => dismiss(),
-    if (widget.action != null)
-      CustomSemanticsAction(label: widget.action!.label): () => widget.action!.onTap(),
+    CustomSemanticsAction(label: isExpanded ? 'Collapse' : 'Expand'): _toggleExpanded,
+    CustomSemanticsAction(label: isPinned ? 'Unpin' : 'Pin'): _togglePin,
+    // Mirrored Snooze / Snooze presets, Button, and Reply actions:
+    for (final entry in _mirroredActionEntries())
+      CustomSemanticsAction(label: entry.label): entry.onTrigger,
   },
   child: Focus(
     focusNode: _focusNode,
@@ -157,7 +170,7 @@ When focus is transferred into the notification stack (`Alt + N`):
 | `S` | Focused Card | Snooze focused notification for default/configured duration. |
 | `Delete` / `Backspace` | Focused Card | Programmatically dismiss the currently focused notification. |
 | `Shift + Delete` / `Shift + Backspace` | Focused Card | Dismiss entire active bundle/group sharing the resolved group key. |
-| `Escape` | Focused Card | Dismiss currently focused notification and return focus to application. |
+| `Escape` | Focused Card | Dismiss currently focused notification and return focus to application (or cancel an active inline `Snooze` preset picker, `Reply` composer, or context menu without dismissing the card). |
 
 ### 5.1 Modifier Key Isolation & Focus Sanitization
 
@@ -201,10 +214,18 @@ testWidgets('Alt+N transfers focus to notification and Delete dismisses it', (te
 
 ---
 
-## 7. Implementation Checklist (`v0.6.x` / Track `F-06`)
+## 7. Implementation Checklist (`v0.6.x`–`v0.8.0` / Tracks `F-06`, `R-12`)
 
 - [x] **Phase 1**: Add `NotificationA11yOptions` to `NotificationController` and `ConfigurationManager`.
 - [x] **Phase 2**: Add `SemanticsService.announce` live region triggers on `NotificationQueued` events.
 - [x] **Phase 3**: Wrap `NotificationWidget` and `QueueGroupWidget` in structured `Semantics` and `FocusNode` widgets.
 - [x] **Phase 4**: Implement `Alt + N` focus handoff shortcut and `FocusTraversalGroup` management.
 - [x] **Phase 5**: Add automated unit & widget accessibility test suite in `test/src/a11y/`.
+- [x] **Phase 6 (`v0.8.0`)**: Mirror `Reply` (inline composer) and `Snooze.presets` into `Semantics.customSemanticsActions` and default context menus alongside `Pin.onPressed` callbacks, scope `Escape` inside inline controls, and enable long-press touch context menu access when `longPressDragBehavior` resolves to `Disabled`.
+
+### Planned Accessibility & Action Maturation (`v0.8.x`)
+Tracked in [`doc/roadmap.md`](../roadmap.md) (`M-01`, `M-02`, `M-04`, `M-05`):
+- Mirror custom `Pin(label, unpinLabel, icon)` overrides into `Semantics` and context menus (`M-01`).
+- Replace hardcoded `'Notification: ...'`, `'Dismiss'`, `'Expand'`/`'Collapse'`, `'Pin'`/`'Unpin'`, `'Snooze'`, `'Copy Message'`, and `'Cancel'` literals with a centralized localization surface (`M-02`).
+- Focus the first duration chip directly inside `_InlineSnoozePicker` on open while keeping `Escape` handled by an ancestor `CallbackShortcuts` (`M-04`).
+- Review whether `InkWell.onLongPress` context-menu opening (when `longPressDragBehavior` is `Disabled`) should remain available to all pointers or filter by `PointerDeviceKind` (`M-05`).

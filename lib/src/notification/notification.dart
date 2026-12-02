@@ -61,8 +61,10 @@ class NotificationWidget extends StatefulWidget
   /// Use [channelName] to apply defaults from a registered
   /// [NotificationChannel].
   ///
-  /// Override settings like [tapBehavior], [dragBehavior], [dismissDuration],
-  /// [color], [backgroundColor], and [foregroundColor] to customize the card's
+  /// Override settings like [actions] (inheriting
+  /// [NotificationChannel.defaultActions] when omitted), [tapBehavior],
+  /// [dragBehavior], [dismissDuration], [contextMenuBuilder], [color],
+  /// [backgroundColor], and [foregroundColor] to customize the card's
   /// appearance and behavior.
   ///
   /// Set [permanent] to true to prevent the card from auto-dismissing.
@@ -84,7 +86,6 @@ class NotificationWidget extends StatefulWidget
     final Color? accentColor,
     final Duration? dismissDuration,
     final bool permanent = false,
-    final NotificationBuilder? builder,
     final NotificationPriority? priority,
     final bool initialIsPinned = false,
     final DateTime? snoozedAt,
@@ -138,7 +139,6 @@ class NotificationWidget extends StatefulWidget
       accentColor: accentColor,
       dismissDuration: resolvedDismissDuration,
       permanent: permanent,
-      builder: builder,
       priority: priority,
       initialIsPinned: initialIsPinned,
       snoozedAt: snoozedAt,
@@ -166,7 +166,6 @@ class NotificationWidget extends StatefulWidget
     this.tapBehavior,
     this.dragBehavior,
     this.longPressDragBehavior,
-    this.builder,
     this.priority,
     final bool initialIsPinned = false,
     final ValueNotifier<bool>? isPinnedNotifier,
@@ -336,9 +335,6 @@ class NotificationWidget extends StatefulWidget
   @override
   final NotificationChannel channel;
 
-  /// Custom builder for the notification stack indicator.
-  final NotificationBuilder? builder;
-
   /// The [QueueCoordinator] driving this notification instance.
   final QueueCoordinator? coordinator;
 
@@ -358,7 +354,6 @@ class NotificationWidget extends StatefulWidget
         accentColor: accentColor,
         dismissDuration: dismissDuration,
         permanent: permanent,
-        builder: builder,
         actions: actions,
         contextMenuBuilder: contextMenuBuilder,
       );
@@ -398,8 +393,7 @@ class NotificationWidget extends StatefulWidget
       ' tapBehavior: $tapBehavior,'
       ' dragBehavior: $dragBehavior,'
       ' longPressDragBehavior: $longPressDragBehavior,'
-      ' priority: $priority,'
-      ' builder: $builder,)';
+      ' priority: $priority)';
 
   NotificationWidget copyToQueue(
     final NotificationQueue targetQueue,
@@ -423,13 +417,13 @@ class NotificationWidget extends StatefulWidget
         accentColor: accentColor,
         dismissDuration: dismissDuration,
         permanent: permanent,
-        builder: builder,
         priority: priority,
         isPinnedNotifier: isPinnedNotifier,
         snoozedAt: snoozedAt,
         createdAt: createdAt,
         groupKey: groupKey,
         coordinator: coordinator,
+        contextMenuBuilder: contextMenuBuilder,
       );
 
   NotificationWidget copyForRequeue({
@@ -454,13 +448,13 @@ class NotificationWidget extends StatefulWidget
         accentColor: accentColor,
         dismissDuration: dismissDuration,
         permanent: permanent,
-        builder: builder,
         priority: priority,
         isPinnedNotifier: isPinnedNotifier,
         snoozedAt: snoozedAt,
         createdAt: createdAt,
         groupKey: groupKey,
         coordinator: coordinator,
+        contextMenuBuilder: contextMenuBuilder,
       );
 
   /// Creates a copy of this [NotificationWidget] with updated content and
@@ -502,13 +496,13 @@ class NotificationWidget extends StatefulWidget
       accentColor: accentColor ?? this.accentColor,
       dismissDuration: effectiveDuration,
       permanent: effectivePermanent,
-      builder: builder,
       priority: priority ?? this.priority,
       isPinnedNotifier: isPinnedNotifier,
       snoozedAt: snoozedAt,
       createdAt: createdAt,
       groupKey: groupKey,
       coordinator: coordinator,
+      contextMenuBuilder: contextMenuBuilder,
     );
   }
 
@@ -525,9 +519,9 @@ class NotificationWidget extends StatefulWidget
         accentColor: accentColor,
         dismissDuration: dismissDuration,
         permanent: permanent,
-        builder: builder,
         priority: priority,
         groupKey: groupKey,
+        contextMenuBuilder: contextMenuBuilder,
       );
 }
 
@@ -569,6 +563,9 @@ class NotificationWidgetState extends State<NotificationWidget>
     return widget.queue.tapBehavior;
   }
 
+  LongPressDragBehavior get _resolvedLongPressDragBehavior =>
+      widget.longPressDragBehavior ?? widget.queue.longPressDragBehavior;
+
   /// Whether user expanded the notification.
   ///
   /// An expanded notification will not be dismissed using [dismissTimer].
@@ -586,6 +583,9 @@ class NotificationWidgetState extends State<NotificationWidget>
   OverlayEntry? _contextMenuEntry;
   VoidCallback? _dismissContextMenu;
   TapDownDetails? _lastSecondaryTapDown;
+  Offset? _lastTapDownPosition;
+  final GlobalKey<_NotificationCardActionsState> _actionsKey =
+      GlobalKey<_NotificationCardActionsState>();
   static final Timer _dummyTimer = Timer(Duration.zero, () {});
   Timer? get dismissTimer =>
       _dismissProgressController != null ? _dummyTimer : null;
@@ -602,6 +602,11 @@ class NotificationWidgetState extends State<NotificationWidget>
   @visibleForTesting
   bool get isContextMenuOpen =>
       _pauseReasons.contains(TimerPauseReason.contextMenu);
+
+  /// Whether Escape should stay scoped to a card-local modal/inline action
+  /// (open inline Reply/Snooze picker or context menu) instead of dismissing.
+  bool get shouldYieldEscape =>
+      _pauseReasons.contains(TimerPauseReason.action) || isContextMenuOpen;
 
   /// The active set of pause reasons preventing the auto-dismiss timer.
   @visibleForTesting
@@ -723,6 +728,9 @@ class NotificationWidgetState extends State<NotificationWidget>
     }
     if (NotificationTimerScope.isEnabledNonSubscribing(context)) {
       initDismissTimer();
+      if (widget.channel.vibrate) {
+        HapticFeedback.vibrate();
+      }
     }
   }
 
@@ -991,11 +999,7 @@ class NotificationWidgetState extends State<NotificationWidget>
     if (!hasModifier &&
         !isShift &&
         event.logicalKey == LogicalKeyboardKey.keyP) {
-      if (widget.isPinned) {
-        coordinator.unpinById(widget.id);
-      } else {
-        coordinator.pinById(widget.id);
-      }
+      _togglePin();
       return KeyEventResult.handled;
     }
 
@@ -1003,10 +1007,14 @@ class NotificationWidgetState extends State<NotificationWidget>
     if (!hasModifier &&
         !isShift &&
         event.logicalKey == LogicalKeyboardKey.keyS) {
-      final snoozeDuration = widget.dismissDuration ??
-          widget.channel.defaultDismissDuration ??
-          const Duration(seconds: 10);
-      coordinator.snoozeById(widget.id, snoozeDuration);
+      final snooze = widget.actions.whereType<Snooze>().firstOrNull;
+      if (snooze == null) {
+        _snoozeFallback();
+      } else if (snooze.presets.isNotEmpty) {
+        _actionsKey.currentState?._enterInline(snooze);
+      } else {
+        _handleAction(snooze);
+      }
       return KeyEventResult.handled;
     }
 
@@ -1015,11 +1023,7 @@ class NotificationWidgetState extends State<NotificationWidget>
         !hasModifier &&
         (event.logicalKey == LogicalKeyboardKey.contextMenu ||
             (isShift && event.logicalKey == LogicalKeyboardKey.f10))) {
-      final renderBox = context.findRenderObject() as RenderBox?;
-      final center = renderBox != null
-          ? renderBox.localToGlobal(renderBox.size.center(Offset.zero))
-          : Offset.zero;
-      _openContextMenu(center);
+      _openContextMenu(_cardGlobalCenter());
       return KeyEventResult.handled;
     }
 
@@ -1317,15 +1321,164 @@ class NotificationWidgetState extends State<NotificationWidget>
     await completer.future;
   }
 
+  void _togglePin() {
+    if (widget.isPinned) {
+      coordinator.unpinById(widget.id);
+    } else {
+      coordinator.pinById(widget.id);
+    }
+    for (final pin in widget.actions.whereType<Pin>()) {
+      pin.onPressed?.call();
+    }
+  }
+
+  void _snoozeFallback() {
+    final snoozeDuration = widget.dismissDuration ??
+        widget.channel.defaultDismissDuration ??
+        const Duration(seconds: 10);
+    coordinator.snoozeById(widget.id, snoozeDuration);
+  }
+
+  Offset _cardGlobalCenter() {
+    final renderBox = context.findRenderObject() as RenderBox?;
+    return renderBox != null
+        ? renderBox.localToGlobal(renderBox.size.center(Offset.zero))
+        : Offset.zero;
+  }
+
+  Widget _menuActionIcon(final Widget? icon, final IconData fallback) {
+    if (icon != null) {
+      return IconTheme.merge(
+        data: const IconThemeData(size: 18),
+        child: icon,
+      );
+    }
+    return Icon(fallback, size: 18);
+  }
+
+  List<
+      ({
+        String label,
+        Widget? icon,
+        IconData fallback,
+        VoidCallback onTrigger
+      })> _snoozeMenuEntries() {
+    final snoozes = widget.actions.whereType<Snooze>();
+    if (snoozes.isEmpty) {
+      return [
+        (
+          label: 'Snooze',
+          icon: null,
+          fallback: Icons.snooze_rounded,
+          onTrigger: _snoozeFallback,
+        ),
+      ];
+    }
+
+    final entries = <({
+      String label,
+      Widget? icon,
+      IconData fallback,
+      VoidCallback onTrigger,
+    })>[];
+    for (final snooze in snoozes) {
+      final baseLabel = snooze.label ?? 'Snooze';
+      if (snooze.presets.isEmpty) {
+        entries.add(
+          (
+            label: baseLabel,
+            icon: snooze.icon,
+            fallback: Icons.snooze_rounded,
+            onTrigger: () => _handleAction(snooze),
+          ),
+        );
+      } else {
+        for (final preset in snooze.presets) {
+          final durationLabel =
+              _NotificationCardActionsState._formatDuration(preset);
+          entries.add(
+            (
+              label: '$baseLabel $durationLabel',
+              icon: snooze.icon,
+              fallback: Icons.snooze_rounded,
+              onTrigger: () => _handleSnoozeDuration(snooze, preset),
+            ),
+          );
+        }
+      }
+    }
+    return entries;
+  }
+
+  List<
+      ({
+        String label,
+        Widget? icon,
+        IconData fallback,
+        VoidCallback onTrigger
+      })> _cardActionMenuEntries() {
+    final entries = <({
+      String label,
+      Widget? icon,
+      IconData fallback,
+      VoidCallback onTrigger,
+    })>[];
+    for (final action in widget.actions) {
+      switch (action) {
+        case Button():
+          entries.add(
+            (
+              label: action.label,
+              icon: action.icon,
+              fallback: Icons.touch_app_rounded,
+              onTrigger: () => _handleAction(action),
+            ),
+          );
+        case Reply():
+          entries.add(
+            (
+              label: action.label,
+              icon: action.icon,
+              fallback: Icons.reply_rounded,
+              onTrigger: () => _actionsKey.currentState?._enterInline(action),
+            ),
+          );
+        case Pin():
+        case Snooze():
+          break;
+      }
+    }
+    return entries;
+  }
+
+  PopupMenuItem<void> _buildActionMenuItem(
+    final ({
+      String label,
+      Widget? icon,
+      IconData fallback,
+      VoidCallback onTrigger,
+    }) entry,
+  ) =>
+      PopupMenuItem<void>(
+        onTap: entry.onTrigger,
+        child: Row(
+          children: [
+            _menuActionIcon(entry.icon, entry.fallback),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                entry.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      );
+
   List<PopupMenuEntry<void>> _buildDefaultContextMenuItems() => [
         PopupMenuItem<void>(
-          onTap: () {
-            if (widget.isPinned) {
-              coordinator.unpinById(widget.id);
-            } else {
-              coordinator.pinById(widget.id);
-            }
-          },
+          onTap: _togglePin,
           child: Row(
             children: [
               Icon(
@@ -1339,21 +1492,7 @@ class NotificationWidgetState extends State<NotificationWidget>
             ],
           ),
         ),
-        PopupMenuItem<void>(
-          onTap: () {
-            final snoozeDuration = widget.dismissDuration ??
-                widget.channel.defaultDismissDuration ??
-                const Duration(seconds: 10);
-            coordinator.snoozeById(widget.id, snoozeDuration);
-          },
-          child: const Row(
-            children: [
-              Icon(Icons.snooze_rounded, size: 18),
-              SizedBox(width: 8),
-              Text('Snooze'),
-            ],
-          ),
-        ),
+        for (final entry in _snoozeMenuEntries()) _buildActionMenuItem(entry),
         PopupMenuItem<void>(
           onTap: () {
             Clipboard.setData(ClipboardData(text: widget.message));
@@ -1366,17 +1505,8 @@ class NotificationWidgetState extends State<NotificationWidget>
             ],
           ),
         ),
-        for (final button in widget.actions.whereType<Button>())
-          PopupMenuItem<void>(
-            onTap: () => _handleAction(button),
-            child: Row(
-              children: [
-                const Icon(Icons.touch_app_rounded, size: 18),
-                const SizedBox(width: 8),
-                Text(button.label),
-              ],
-            ),
-          ),
+        for (final entry in _cardActionMenuEntries())
+          _buildActionMenuItem(entry),
         PopupMenuItem<void>(
           onTap: () {
             dismiss(reason: DismissReason.userTap);
@@ -1419,24 +1549,11 @@ class NotificationWidgetState extends State<NotificationWidget>
         ): _toggleExpanded,
         CustomSemanticsAction(
           label: widget.isPinned ? 'Unpin' : 'Pin',
-        ): () {
-          if (widget.isPinned) {
-            coordinator.unpinById(widget.id);
-          } else {
-            coordinator.pinById(widget.id);
-          }
-        },
-        const CustomSemanticsAction(label: 'Snooze'): () {
-          final snoozeDuration = widget.dismissDuration ??
-              widget.channel.defaultDismissDuration ??
-              const Duration(seconds: 10);
-          coordinator.snoozeById(widget.id, snoozeDuration);
-        },
-        for (final act in widget.actions)
-          if (act is Button)
-            CustomSemanticsAction(label: act.label): () {
-              _handleAction(act);
-            },
+        ): _togglePin,
+        for (final entry in _snoozeMenuEntries())
+          CustomSemanticsAction(label: entry.label): entry.onTrigger,
+        for (final entry in _cardActionMenuEntries())
+          CustomSemanticsAction(label: entry.label): entry.onTrigger,
       },
       child: Focus(
         focusNode: _focusNode,
@@ -1518,8 +1635,9 @@ class NotificationWidgetState extends State<NotificationWidget>
                   },
                   child: InkWell(
                     canRequestFocus: false,
-                    onTapDown: (final _) {
+                    onTapDown: (final details) {
                       _focusNode.requestFocus();
+                      _lastTapDownPosition = details.globalPosition;
                     },
                     onSecondaryTapDown: (final details) {
                       _focusNode.requestFocus();
@@ -1530,6 +1648,14 @@ class NotificationWidgetState extends State<NotificationWidget>
                         _openContextMenu(_lastSecondaryTapDown!.globalPosition);
                       }
                     },
+                    onLongPress: _resolvedLongPressDragBehavior is Disabled &&
+                            (_cachedCoordinator?.configuration.a11yOptions
+                                    .enableContextMenu ??
+                                true)
+                        ? () => _openContextMenu(
+                              _lastTapDownPosition ?? _cardGlobalCenter(),
+                            )
+                        : null,
                     onTap: switch (_resolvedTapBehavior) {
                       TapDisabled() =>
                         () {}, // Intercept tap to prevent drag FSM reset
@@ -1627,6 +1753,7 @@ class NotificationWidgetState extends State<NotificationWidget>
                                 ),
                               ),
                               NotificationCardActions(
+                                key: _actionsKey,
                                 actions: widget.actions,
                                 isPinned: widget.isPinned,
                                 foregroundColor: theme.foregroundColor,
@@ -1640,6 +1767,7 @@ class NotificationWidgetState extends State<NotificationWidget>
                                   TimerPauseReason.action,
                                   active,
                                 ),
+                                onRestoreCardFocus: _focusNode.requestFocus,
                                 actionTextStyle: theme.actionTextStyle,
                               ),
                               NotificationProgressBar(

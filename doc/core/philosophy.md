@@ -96,7 +96,7 @@ mutate or conflate one another:
 ### Gear 1: Intent (Data Plane)
 - **Component**: `AppNotification`
 - **Responsibility**: Pure data payload (`title`, `message`, `priority`,
-  `action`).
+  `actions`, `tapBehavior`, `dismissDuration`, `permanent`).
 - **Purity**: Passive and immutable. An `AppNotification` has no knowledge of
   where it will appear, how it will animate, or how long it will live.
 
@@ -155,6 +155,7 @@ enum TimerPauseReason {
   touchHold,
   expanded,
   contextMenu,
+  action,
   pinned,
 }
 ```

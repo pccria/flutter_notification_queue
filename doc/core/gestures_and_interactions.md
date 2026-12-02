@@ -19,9 +19,10 @@ organizes card interactions into three distinct, physical interaction pillars:
    Translating cards across physical slots. Dragging within the home queue is
    slot reordering; dragging across screen boundaries into sibling queues is
    relocation. Both share the same underlying spatial mechanics.
-3. **Card Actions & Retention (`Pin`, `Snooze`, `CustomAction`)**:
-   Lifecycle actions that preserve, pause, or execute custom application logic
-   on a card without altering its physical queue slot.
+3. **Card Actions & Retention (`NotificationAction`)**:
+   Footer controls (`Button`, `Pin`, `Snooze`, `Reply`) plus desktop context
+   menus and keyboard shortcuts that act on, pin, snooze, or reply inline
+   without altering the card's physical queue slot gestures.
 
 ---
 
@@ -63,42 +64,41 @@ stateDiagram-v2
 
 ## 3. Dismissal & Spatial Egress
 
-Dismiss gestures are configured via `DragBehavior.dismiss(...)` on
-`NotificationQueue`.
+Dismiss gestures are configured via `dragBehavior: const Dismiss(...)` (or
+`longPressDragBehavior`) on `NotificationQueue`.
 
-### 3.1. Egress Vectors (`DismissEgressOption`)
-FNQ supports five directional egress models:
+### 3.1. Egress Vectors (`DismissEgress`)
+FNQ supports three orthogonal egress models:
 
-- **`DismissEgressOption.horizontal`**:
-  Allows horizontal swipes left or right. Standard for mobile list
-  notifications.
-- **`DismissEgressOption.natural`**:
-  Card swipes outwards towards the nearest screen border based on queue anchor
-  position. For example, a `topRight` queue swipes right, while a `topLeft`
-  queue swipes left.
-- **`DismissEgressOption.outward`**:
-  Swipes strictly away from the application viewport center.
-- **`DismissEgressOption.cross`**:
-  Allows perpendicular gestures relative to the queue's stacking axis.
-- **`DismissEgressOption.any`**:
+- **`DismissEgress.horizontal({allowLeft, allowRight})`**:
+  Allows horizontal swipes left and/or right (default). Standard for toasts and
+  list notifications.
+- **`DismissEgress.outward()`**:
+  Swipes outward toward the display edge(s) adjacent to the queue anchor
+  (`topCenter` → up, `bottomCenter` → down, `centerLeft` → left,
+  `centerRight` → right, corners → either adjacent bezel). Inward swipes are
+  rubber-band damped.
+- **`DismissEgress.any()`**:
   Omnidirectional dismissal along any 360-degree angle.
 
 ### 3.2. Dual-Threshold Commitment
 A dismiss gesture commits to exit flight if *either* condition is met:
 
-1. **Displacement Fraction (`dismissThreshold`)**:
-   `normalizedDisplacement >= dismissThreshold` (default: `0.40`, or 40% of
-   card width/height).
+1. **Normalized Displacement (`dismissThreshold`)**:
+   `calculateProgress(...) >= 1.0` where `dismissThreshold` defaults to `0.40`
+   (40% of card width horizontally, or 40% of `max(cardHeight, 120.0)`
+   vertically, combined via $\sqrt{n_x^2 + n_y^2}$ for continuous diagonal
+   response).
 2. **Ballistic Escape Velocity (`escapeVelocity`)**:
-   `releaseVelocity >= escapeVelocity` (default: `600.0` dp/second). Even a
-   short 15% flick commits if flicked with sufficient release speed.
+   `releaseVelocity >= escapeVelocity` (default: `600.0` dp/second) along an
+   allowed egress vector.
 
 ### 3.3. Tactile Feedback: Tilt & Underlays
 - **Dynamic Angular Tilt (`enableTilt: true`)**:
-  As the card is dragged horizontally, a subtle angular rotation is applied
-  proportional to displacement:
+  As the card is dragged horizontally, a subtle angular rotation (up to ±10°) is
+  applied proportional to damped displacement:
   $$
-  \theta = \text{clamp}(0.08 \cdot \Delta x / W, -0.12, 0.12)
+  \theta = \text{clamp}(\Delta x_{\text{damped}} / W, -1, 1) \cdot \frac{10\pi}{180}
   $$
 - **Reveal Underlay (`showUnderlay: true`)**:
   Beneath the moving card, an `EgressUnderlay` renders in the vacated slot.
@@ -128,20 +128,20 @@ treated as separate behaviors. In FNQ's spatial architecture, they are two
 points along the same continuum:
 - **Local Movement (In-Queue Reorder)**:
   Dragging a card within the boundaries of its current queue shifts neighboring
-  cards to preview the new insertion index (`DragBehavior.reorder()`).
+  cards to preview the new insertion index (`const Reorder()`).
 - **Cross-Queue Movement (Relocate)**:
   Dragging a card across the screen into a designated sibling queue opens an
-  insertion gap in the target queue (`DragBehavior.relocate(...)`).
-- **Hybrid Movement (`DragBehavior.reorderAndRelocate(...)`)**:
+  insertion gap in the target queue (`Relocate.to({...})`).
+- **Hybrid Movement (`ReorderAndRelocate.to(...)`)**:
   Reorders locally while within the queue bounding box, but transitions into
   cross-queue relocation once dragged past `escapeThresholdInPixels`.
 
 > [!NOTE]
-> **Evolutionary Direction (v0.8.x)**:
-> In `v0.7.x`, these exist as three separate classes (`Reorder`, `Relocate`,
-> `ReorderAndRelocate`). In `v0.8.x`, they will be rationalized into a single
-> unified spatial movement behavior (e.g. `Relocate.local()` or
-> `Relocate.to(...)`), eliminating duplicated plugins and simplifying choice.
+> **Unified Internal Engine (v0.8.0)**:
+> Internally, `Reorder`, `Relocate`, and `ReorderAndRelocate` are served by a
+> single unified `SpatialMovementGesturePlugin`, eliminating duplicate
+> drop-target and slot-shift logic while keeping the public behavior types clean
+> and orthogonal.
 
 ### 4.2. Drop Target Registry & Slot-Level Insertion
 `DropTargetRegistry` is a spatial lookup registry that maps global screen
@@ -182,18 +182,23 @@ for later review.
 ### 5.1. Legacy Edge-Drag Removal (v0.8.0)
 In early iterations, FNQ explored triggering retention via full-screen edge-drag
 behaviors (`Pin()`, `Snooze()`, `CustomAction()`). Those full-card drag intents
-were removed in `v0.8.0-dev` to eliminate gesture collisions with directional
+were removed in `v0.8.0` to eliminate gesture collisions with directional
 dismissal (`Dismiss`) and spatial dragging (`Reorder` / `Relocate`).
 
-### 5.2. Card Actions & Desktop Surfaces
+### 5.2. Card Actions, Context Menu & Touch Parity
 Retention and action triggers live in non-colliding card and controller surfaces:
-1. **Desktop Context Menu (Right-Click)**:
-   Built-in right-click / `Shift + F10` menu exposing Pin and Snooze.
+1. **Desktop & Touch Context Menu**:
+   Secondary-click, `Shift + F10` / Menu key, and touch long-press (enabled
+   automatically when `longPressDragBehavior` resolves to `Disabled`) open the
+   card context menu, mirroring `Pin`/`Unpin` (with `Pin.onPressed`), `Snooze`
+   (including preset duration entries), `Button`, and `Reply` (which opens the
+   inline reply composer). When a `longPressDragBehavior` (`Reorder`,
+   `Relocate`, `ReorderAndRelocate`, `Dismiss`) is active, long-press remains
+   reserved for the drag recognizer.
 2. **Programmatic Controller & Shortcuts**:
-   `controller.pinById()`, `controller.snoozeById()`, plus keyboard shortcuts.
+   `controller.pinById()`, `controller.snoozeById()`, plus keyboard shortcuts
+   (`P` toggles pin and triggers `Pin.onPressed`; `S` snoozes or opens inline
+   presets).
 3. **Sealed Card Actions (`Button`, `Pin`, `Snooze`, `Reply`)**:
    Footer action buttons, inline snooze presets, and inline reply composer
    integrated with `NotificationChannel.defaultActions` cascade.
-4. **Desktop Context Menu (Right-Click)**:
-   Built-in right-click / `Shift + F10` menu exposing Pin and Snooze alongside
-   `Button` actions.

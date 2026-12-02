@@ -125,40 +125,6 @@ void main() {
       );
     });
 
-    testWidgets('custom action triggering emits the correct event',
-        (final tester) async {
-      await tester.pumpWidget(buildApp());
-
-      final n = NotificationWidget(
-        id: 'action_test_id',
-        message: 'Custom action target',
-        channelName: 'test',
-        coordinator: controller.coordinator,
-      );
-
-      final List<NotificationEvent> capturedEvents = [];
-      final sub = controller.events.listen(capturedEvents.add);
-
-      n.show();
-      await tester.pump();
-      await tester.pump();
-      await _driveAnimation(tester);
-
-      controller.coordinator?.triggerCustomAction(n, 'archive');
-      await tester.pump();
-      await tester.pump();
-
-      sub.cancel(); // ignore: unawaited_futures
-      await _driveAnimation(tester);
-
-      final customEvent = capturedEvents.firstWhere(
-        (final e) => e is NotificationCustomActionTriggered,
-      ) as NotificationCustomActionTriggered;
-
-      expect(customEvent.notification.id, n.id);
-      expect(customEvent.actionName, 'archive');
-    });
-
     testWidgets('snooze programmatically dismisses and schedules re-enqueuing',
         (final tester) async {
       await tester.pumpWidget(buildApp());

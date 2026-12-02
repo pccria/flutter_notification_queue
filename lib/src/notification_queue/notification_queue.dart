@@ -30,6 +30,7 @@ part 'transitions.dart';
 
 @immutable
 class NotificationQueue {
+  /// Creates a spatial [NotificationQueue] configuration docked at [position].
   const NotificationQueue({
     this.position = QueuePosition.topCenter,
     this.maxStackSize = 3,
@@ -64,6 +65,7 @@ class NotificationQueue {
   @override
   int get hashCode => position.hashCode;
 
+  /// Spatial viewport anchor at which this queue docks.
   final QueuePosition position;
 
   /// Maximum number of notifications shown at a given time.
@@ -112,6 +114,7 @@ class NotificationQueue {
   /// Configuration for notification grouping/bundling.
   final QueueGroupingBehavior groupingBehavior;
 
+  /// Vertical axis alignment for notifications inside this queue stack.
   MainAxisAlignment get mainAxisAlignment {
     switch (position) {
       case QueuePosition.topCenter:
@@ -128,6 +131,8 @@ class NotificationQueue {
     }
   }
 
+  /// Horizontal cross-axis alignment matching [position] (`start`, `center`,
+  /// or `end`).
   CrossAxisAlignment get crossAxisAlignment {
     switch (position) {
       case QueuePosition.topCenter:
@@ -144,6 +149,7 @@ class NotificationQueue {
     }
   }
 
+  /// Growth direction (`down` for top/center queues, `up` for bottom queues).
   VerticalDirection get verticalDirection {
     switch (position) {
       case QueuePosition.topCenter:

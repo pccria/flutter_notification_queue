@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_notification_queue/flutter_notification_queue.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -786,6 +787,250 @@ void main() {
         // Menu is dismissed and background button received the tap!
         expect(find.text('Dismiss'), findsNothing);
         expect(backgroundTapped, isTrue);
+      },
+    );
+
+    testWidgets(
+      'default context menu renders Button icon and ellipsizes long labels',
+      (final tester) async {
+        final controller = NotificationController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: NotificationScope(
+                controller: controller,
+                child: const Center(child: Text('App Content')),
+              ),
+            ),
+          ),
+        );
+
+        controller.show(
+          AppNotification(
+            id: 'long-button-menu',
+            message: 'Menu Action Test',
+            permanent: true,
+            actions: [
+              Button(
+                label: 'Very Long Notification Button Label That Exceeds '
+                    'Menu Width Easily',
+                icon: const Icon(Icons.open_in_new),
+                onPressed: () {},
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.text('Menu Action Test'),
+          buttons: kSecondaryMouseButton,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byIcon(Icons.open_in_new), findsWidgets);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'default context menu and Semantics mirror Reply, Snooze presets, '
+      'and Pin.onPressed',
+      (final tester) async {
+        final controller = NotificationController();
+        addTearDown(controller.dispose);
+
+        var pinCount = 0;
+        Duration? chosenSnooze;
+        String? replyText;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: NotificationScope(
+                controller: controller,
+                child: const Center(child: Text('App Content')),
+              ),
+            ),
+          ),
+        );
+
+        controller.show(
+          AppNotification(
+            id: 'rich-menu-card',
+            message: 'Rich Menu Card',
+            permanent: true,
+            actions: [
+              Pin(onPressed: () => pinCount++),
+              Snooze.presets(
+                const [
+                  Duration(seconds: 5),
+                  Duration(minutes: 5),
+                ],
+                onSnoozed: (final d) => chosenSnooze = d,
+              ),
+              Reply(onSubmitted: (final text) => replyText = text),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Check Semantics custom actions include preset snooze & Reply.
+        final semanticsWidget = tester.widget<Semantics>(
+          find.byWidgetPredicate(
+            (final w) =>
+                w is Semantics &&
+                (w.properties.label?.contains('Rich Menu Card') ?? false),
+          ),
+        );
+        final semanticActions =
+            semanticsWidget.properties.customSemanticsActions!;
+        expect(
+          semanticActions.keys,
+          containsAll([
+            const CustomSemanticsAction(label: 'Snooze 5s'),
+            const CustomSemanticsAction(label: 'Snooze 5m'),
+            const CustomSemanticsAction(label: 'Reply'),
+          ]),
+        );
+
+        // Open context menu via secondary click: toggle Pin invokes
+        // Pin.onPressed.
+        await tester.tap(
+          find.text('Rich Menu Card'),
+          buttons: kSecondaryMouseButton,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Snooze 5s'), findsWidgets);
+        expect(find.text('Snooze 5m'), findsWidgets);
+
+        await tester.tap(find.text('Pin').last);
+        await tester.pumpAndSettle();
+        expect(pinCount, equals(1));
+
+        // Open context menu again -> Reply opens inline composer!
+        await tester.tap(
+          find.text('Rich Menu Card'),
+          buttons: kSecondaryMouseButton,
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Reply').last);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(TextField), findsOneWidget);
+        await tester.enterText(find.byType(TextField), 'Menu reply');
+        await tester.pump();
+        await tester.tap(find.widgetWithIcon(IconButton, Icons.send_rounded));
+        await tester.pumpAndSettle();
+        expect(replyText, equals('Menu reply'));
+
+        // Show another notification to trigger Snooze 5m from context menu.
+        controller.show(
+          AppNotification(
+            id: 'snooze-menu-card',
+            message: 'Snooze Menu Card',
+            permanent: true,
+            actions: [
+              Snooze.presets(
+                const [
+                  Duration(seconds: 5),
+                  Duration(minutes: 5),
+                ],
+                onSnoozed: (final d) => chosenSnooze = d,
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.text('Snooze Menu Card'),
+          buttons: kSecondaryMouseButton,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Snooze 5m').last);
+        await tester.pumpAndSettle();
+
+        expect(chosenSnooze, equals(const Duration(minutes: 5)));
+        expect(find.text('Snooze Menu Card'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'long-press opens context menu only when longPressDragBehavior is '
+      'Disabled',
+      (final tester) async {
+        final controller = NotificationController(
+          channels: {
+            const NotificationChannel(
+              name: 'touch_menu_channel',
+              position: QueuePosition.topRight,
+            ),
+            const NotificationChannel(
+              name: 'touch_drag_channel',
+              position: QueuePosition.bottomRight,
+            ),
+          },
+          queues: {
+            const NotificationQueue(
+              position: QueuePosition.topRight,
+            ),
+            const NotificationQueue(
+              position: QueuePosition.bottomRight,
+              longPressDragBehavior: Reorder(),
+            ),
+          },
+        );
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: NotificationScope(
+                controller: controller,
+                child: const Center(child: Text('App Content')),
+              ),
+            ),
+          ),
+        );
+
+        controller
+          ..show(
+            const AppNotification(
+              id: 'touch-menu-disabled-drag',
+              message: 'Touch Menu Card',
+              channelName: 'touch_menu_channel',
+              permanent: true,
+            ),
+          )
+          ..show(
+            const AppNotification(
+              id: 'touch-drag-reorder',
+              message: 'Drag Only Card',
+              channelName: 'touch_drag_channel',
+              permanent: true,
+            ),
+          );
+        await tester.pumpAndSettle();
+
+        // Long-press on card with Disabled drag opens context menu.
+        await tester.longPress(find.text('Touch Menu Card'));
+        await tester.pumpAndSettle();
+        expect(find.text('Copy Message'), findsOneWidget);
+
+        // Dismiss menu cleanly.
+        await tester.tap(find.text('App Content'));
+        await tester.pumpAndSettle();
+        expect(find.text('Copy Message'), findsNothing);
+
+        // Long-press on card with Reorder drag does NOT open context menu.
+        await tester.longPress(find.text('Drag Only Card'));
+        await tester.pumpAndSettle();
+        expect(find.text('Copy Message'), findsNothing);
       },
     );
   });

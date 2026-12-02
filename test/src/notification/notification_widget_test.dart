@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_notification_queue/flutter_notification_queue.dart';
 import 'package:flutter_notification_queue/src/notification/notification.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -327,6 +328,73 @@ void main() {
         await tester.pumpAndSettle();
 
         await Future.wait([f1, f2, f3]);
+      },
+    );
+
+    testWidgets(
+      'channel.vibrate triggers HapticFeedback.vibrate only when enabled',
+      (final tester) async {
+        final haptics = <String>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform,
+                (final call) async {
+          if (call.method == 'HapticFeedback.vibrate') {
+            haptics.add(call.arguments as String? ?? 'vibrate');
+          }
+          return null;
+        });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(SystemChannels.platform, null);
+        });
+
+        final customController = NotificationController(
+          channels: {
+            const NotificationChannel(
+              name: 'silent',
+              position: QueuePosition.topRight,
+            ),
+            const NotificationChannel(
+              name: 'buzzy',
+              position: QueuePosition.topRight,
+              vibrate: true,
+            ),
+          },
+          queues: {
+            const NotificationQueue(position: QueuePosition.topRight),
+          },
+        );
+        addTearDown(customController.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (final context, final child) => NotificationScope(
+              controller: customController,
+              child: child!,
+            ),
+            home: const Scaffold(body: SizedBox.expand()),
+          ),
+        );
+
+        customController.show(
+          const AppNotification(
+            message: 'Silent',
+            channelName: 'silent',
+            dismissDuration: null,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(haptics, isEmpty);
+
+        customController.show(
+          const AppNotification(
+            message: 'Buzz!',
+            channelName: 'buzzy',
+            dismissDuration: null,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(haptics, equals(['vibrate']));
       },
     );
   });

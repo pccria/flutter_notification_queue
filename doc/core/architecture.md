@@ -34,12 +34,12 @@ graph TD
     subgraph Spatial ["4. Spatial Layout & Overlay Plane"]
         NO["NotificationOverlay"]
         QW["QueueWidget"]
-        QGW["QueueGroupWidget"]
+        GW["_GroupWidget (Grouped Bundles)"]
     end
 
     subgraph Interaction ["5. Interaction & Gesture FSM Plane"]
         FSM["GestureStateMachine"]
-        GP["Gesture Plugins (Dismiss/Reorder/Relocate)"]
+        GP["Gesture Plugins (Dismiss / SpatialMovement)"]
         DTR["DropTargetRegistry"]
         EFO["EgressFlightOverlay"]
     end
@@ -98,8 +98,8 @@ prior to queue instantiation.
     controller initialization.
   - Asserts uniqueness of queue positions, validates priority boundaries, and
     ensures default channel presence.
-  - Exposes immutable query methods for queue styles, channel rules, and
-    capacity policies.
+  - Exposes immutable snapshots of active queue styles, channel rules, and
+    capacity policies, updating atomically via `reconfigure(...)`.
 
 ### 2.3. Queue Coordination & Triage Plane
 The coordination plane handles dynamic notification routing, priority sorting,
@@ -132,9 +132,10 @@ coordinates according to configurable layout styles.
   - Integrates `NotificationTimerScope` to propagate queue-level freeze states
     down the widget subtree.
 
-- **`QueueGroupWidget`**:
-  - Manages multi-queue compositions and coordinates cross-queue animations.
-  - Inherits and composes ambient `NotificationTimerScope` settings.
+- **`_GroupWidget` (`queue_group_widget.dart`)**:
+  - Renders collapsible/expandable grouped notification bundle decks within a
+    queue (`QueueGroupingBehavior`), managing stacked peek layers and
+    expanded card timer stasis via `NotificationTimerScope`.
 
 ### 2.5. Interaction & Gesture FSM Plane
 The interaction plane translates user touch, mouse, and gesture inputs into
@@ -175,7 +176,7 @@ stateDiagram-v2
     and `SlotDropZone` targets for sub-pixel hit testing.
   - **Dormant `EdgeDropZone` (`zones/edges.dart`)**: `LeftEdgeDropZone`,
     `RightEdgeDropZone`, `TopEdgeDropZone`, and `BottomEdgeDropZone` currently
-    have no active `lib/` runtime callers following the `v0.8.0-dev` removal of
+    have no active `lib/` runtime callers following the `v0.8.0` removal of
     `DismissZone` and edge-drag intents, and are retained as tested dormant
     geometry primitives (`test/interaction/zone_unit_test.dart`).
 
@@ -190,7 +191,7 @@ invariance rules.
 
 - **`TimerPauseReason`**:
   - Typed enum defining all valid pause triggers: `drag`, `hover`,
-    `touchHold`, `expanded`, `contextMenu`, `pinned`.
+    `touchHold`, `expanded`, `contextMenu`, `action`, `pinned`.
 
 - **`shouldTimerRun` Invariant**:
   - Evaluated continuously as:

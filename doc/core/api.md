@@ -30,10 +30,14 @@ final controller = NotificationController(
 
 #### Dispatch & Triage Methods
 - `show(AppNotification notification, {QueuePosition? targetPosition})`:
-  Enqueues a notification into the system. Returns the assigned notification.
+  Enqueues a notification into the system and returns its `NotificationHandle`.
 - `tryShow(AppNotification notification, {QueuePosition? targetPosition})`:
-  Safely attempts to show a notification, returning `null` if rejected due
-  to capacity limits.
+  Safely attempts to show a notification when attached, returning a
+  `NotificationHandle?` (`null` if no scope is attached).
+- `showAsync(...)`:
+  Displays a sticky loading notification that transitions on `Future`
+  completion (`onSuccess`) or failure (`onError`), returning a
+  `NotificationHandle`.
 - `dismiss(AppNotification notification, {DismissReason? reason})`:
   Programmatically dismisses an active or queued notification.
 - `dismissAll({DismissReason? reason, bool clearBacklog = false})`:
@@ -42,6 +46,12 @@ final controller = NotificationController(
   waiting due to queue capacity limits and unmounted initialization items.
 - `dismissGroup(String groupKey, {DismissReason? reason})`:
   Dismisses all notifications in a group deck and purges backlog.
+- `pin(AppNotification notification)` / `unpin(AppNotification notification)`:
+  Pins or unpins an active notification by id (`pinById` / `unpinById`).
+- `snooze(AppNotification notification, Duration duration)`:
+  Temporarily hides a notification and re-queues it after `duration`.
+- `relocateQueue(QueuePosition from, QueuePosition to, {bool permanent = false, bool migrateSiblings = true})`:
+  Moves a queue (or permanently redirects traffic) to another anchor position.
 - `clearHistory()`:
   Clears historical notification logs.
 
@@ -96,7 +106,9 @@ Immutable data payload intent.
   `Snooze`, `Reply`); inherits `NotificationChannel.defaultActions` when null.
 - `tapBehavior`: Primary card tap intent (`TapToDismiss`, `TapToAct`,
   `TapToExpand`, `TapDisabled`).
-- `duration`: Custom auto-dismiss duration overriding channel defaults.
+- `dismissDuration`: Custom auto-dismiss duration overriding channel defaults.
+- `permanent`: Whether the card starts pinned/immune to auto-dismiss timers
+  and swipe dismissal until explicitly unpinned or programmatically dismissed.
 - `groupKey`: Group key string for deck aggregation.
 
 ---
@@ -112,9 +124,8 @@ Declarative configuration object for spatial layout and stacking behavior.
 - `longPressDragBehavior`: Secondary gesture strategy triggered on card
   long-press.
 - `groupingBehavior`: Grouping deck rules (`QueueGroupingBehavior`).
-- `permanentRelocation`: Permanent redirection target (`QueuePosition?`)
-  rerouting all incoming notifications.
-- `maxStackSize`: Maximum concurrent notifications allowed in the queue.
+- `overflowStrategy`: Backlog eviction policy (`QueueOverflowStrategy`).
+- `maxStackSize`: Maximum concurrent visible notifications in the queue.
 
 #### Queue Drag Behaviors (`QueueNotificationBehavior`)
 
@@ -139,12 +150,10 @@ Declarative configuration object for spatial layout and stacking behavior.
 #### Dismiss Egress Strategies (`DismissEgress`)
 - `DismissEgress.horizontal({allowLeft = true, allowRight = true})`:
   Horizontal exit vector (left or right). Default egress policy.
-- `DismissEgress.natural()`:
-  Screen-outward exit direction determined by queue anchor position.
 - `DismissEgress.outward()`:
-  Outward exit toward closest screen boundary.
-- `DismissEgress.cross()`:
-  Inward exit across screen toward the viewport center.
+  Exits outward toward the display edge(s) adjacent to the queue anchor
+  (`topCenter` up, `bottomCenter` down, center sides outward, corners toward
+  either adjacent bezel).
 - `DismissEgress.any()`:
   Omnidirectional 360-degree exit in any gesture vector.
 
@@ -154,12 +163,33 @@ Declarative configuration object for spatial layout and stacking behavior.
 Semantic category definitions for notifications.
 
 - `name`: Unique channel identifier string (e.g., `'success'`).
-- `theme`: Semantic visual styling via `NotificationThemeData` (`accentColor`,
-  `backgroundColor`, `foregroundColor`, typography, icon theme).
+- `theme`: Semantic visual styling via `NotificationThemeData` (`color`,
+  `titleTextStyle`, `messageTextStyle`, `actionTextStyle`, `iconTheme`).
 - `defaultIcon`: Default icon widget.
 - `position`: Default target `QueuePosition` for notifications routed through
   this channel.
 - `defaultDismissDuration`: Default auto-dismiss timeout duration.
+- `vibrate`: Whether displaying a notification emits haptic feedback (`false` by
+  default across all channel constructors).
+- `defaultActions`: Default list of footer `NotificationAction`s inherited by
+  notifications routed through this channel when `AppNotification.actions` is
+  `null`.
+
+#### Sealed Card Actions (`NotificationAction`)
+- `Button({required label, required onPressed, dismissOnPressed = true, emphasis, icon, focusNode})`:
+  Executes `onPressed` (and auto-dismisses when `dismissOnPressed` is `true`).
+- `Pin({label, unpinLabel, onPressed, emphasis, icon, focusNode})`:
+  Toggles pinned retention in-place and invokes optional `onPressed` (mirrored
+  across footer, context menu pin toggle, `Semantics`, and `P` shortcut).
+- `Snooze({duration, onSnoozed, label, emphasis, icon, focusNode})`:
+  Snoozes immediately for fixed `duration` (or notification/channel fallback
+  when `null`).
+- `Snooze.presets(presets, {onSnoozed, label, emphasis, icon, focusNode})`:
+  Opens an inline preset-chip picker pausing the countdown timer (`presets`
+  must be non-empty).
+- `Reply({required onSubmitted, label = 'Reply', hintText, sendLabel, dismissOnSubmit = true, ...})`:
+  Opens an inline reply composer pausing the countdown timer and gating
+  submission/send affordance on non-blank trimmed text.
 
 ---
 
@@ -172,6 +202,8 @@ Typed enumeration of valid pause triggers:
 - `touchHold`: Mobile press-and-hold contact.
 - `expanded`: Card expanded into extended detail view.
 - `contextMenu`: Desktop secondary click or context menu open.
+- `action`: Inline action control (e.g. `Reply` input or `Snooze` preset
+  picker) is active.
 - `pinned`: Explicitly marked as pinned.
 
 #### `NotificationTimerScope`

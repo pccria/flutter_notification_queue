@@ -18,6 +18,43 @@ enum ChannelIconPreset {
   Widget? toWidget() => iconData != null ? Icon(iconData) : null;
 }
 
+/// Preset default actions configured on a [ChannelSetup].
+enum ChannelActionsPreset {
+  none('None'),
+  pin('Pin Toggle'),
+  snoozePresets('Snooze Presets'),
+  acknowledge('Acknowledge Button'),
+  reply('Inline Reply');
+
+  const ChannelActionsPreset(this.label);
+  final String label;
+
+  /// Converts this preset into runtime [NotificationAction] defaults.
+  List<NotificationAction> toActions() => switch (this) {
+        ChannelActionsPreset.none => const [],
+        ChannelActionsPreset.pin => const [Pin()],
+        ChannelActionsPreset.snoozePresets => const [
+            Snooze.presets([
+              Duration(seconds: 5),
+              Duration(minutes: 5),
+              Duration(minutes: 15),
+            ]),
+          ],
+        ChannelActionsPreset.acknowledge => [
+            Button(
+              label: 'OK',
+              onPressed: () => debugPrint('[Channel Default] Acknowledged'),
+            ),
+          ],
+        ChannelActionsPreset.reply => [
+            Reply(
+              onSubmitted: (final text) =>
+                  debugPrint('[Channel Default] Replied: $text'),
+            ),
+          ],
+      };
+}
+
 /// The immutable setup for a single [NotificationChannel].
 ///
 /// Extends [Equatable] for free change detection.
@@ -32,6 +69,7 @@ class ChannelSetup extends Equatable {
     this.position,
     this.dismissSeconds = 5,
     this.iconPreset = ChannelIconPreset.none,
+    this.actionsPreset = ChannelActionsPreset.none,
     this.enabled = true,
   });
 
@@ -63,6 +101,9 @@ class ChannelSetup extends Equatable {
   /// Icon preset for this channel.
   final ChannelIconPreset iconPreset;
 
+  /// Preset default actions inherited by notifications on this channel.
+  final ChannelActionsPreset actionsPreset;
+
   /// Whether this channel is active.
   final bool enabled;
 
@@ -76,6 +117,7 @@ class ChannelSetup extends Equatable {
     final QueuePosition? Function()? position,
     final int? Function()? dismissSeconds,
     final ChannelIconPreset? iconPreset,
+    final ChannelActionsPreset? actionsPreset,
     final bool? enabled,
   }) =>
       ChannelSetup(
@@ -91,6 +133,7 @@ class ChannelSetup extends Equatable {
         dismissSeconds:
             dismissSeconds != null ? dismissSeconds() : this.dismissSeconds,
         iconPreset: iconPreset ?? this.iconPreset,
+        actionsPreset: actionsPreset ?? this.actionsPreset,
         enabled: enabled ?? this.enabled,
       );
 
@@ -110,6 +153,7 @@ class ChannelSetup extends Equatable {
       defaultDismissDuration:
           dismissSeconds != null ? Duration(seconds: dismissSeconds!) : null,
       defaultIcon: iconPreset.toWidget(),
+      defaultActions: actionsPreset.toActions(),
       enabled: enabled,
     );
   }
@@ -125,6 +169,7 @@ class ChannelSetup extends Equatable {
         position,
         dismissSeconds,
         iconPreset,
+        actionsPreset,
         enabled,
       ];
 

@@ -8,6 +8,8 @@ part of 'behaviors.dart';
 /// coming to rest, creating a high-fidelity visual bounce effect.
 @immutable
 class SpringPhysicsConfiguration {
+  /// Creates a physical spring configuration with custom [mass], [stiffness],
+  /// and [damping].
   const SpringPhysicsConfiguration({
     this.mass = 1.0,
     this.stiffness = 180.0,

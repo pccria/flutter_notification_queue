@@ -1,15 +1,33 @@
 part of 'enums.dart';
 
+/// Spatial screen perimeter anchors at which a [NotificationQueue] can dock.
 enum QueuePosition {
+  /// Top-left corner of the viewport.
   topLeft,
+
+  /// Top-center edge of the viewport (default queue anchor).
   topCenter,
+
+  /// Top-right corner of the viewport.
   topRight,
+
+  /// Center-left edge of the viewport.
   centerLeft,
+
+  /// Center-right edge of the viewport.
   centerRight,
+
+  /// Bottom-left corner of the viewport.
   bottomLeft,
+
+  /// Bottom-center edge of the viewport.
   bottomCenter,
+
+  /// Bottom-right corner of the viewport.
   bottomRight;
 
+  /// Creates a [NotificationQueue] at this position inheriting layout, gesture,
+  /// and grouping settings from [anotherQueue].
   NotificationQueue generateQueueFrom(final NotificationQueue anotherQueue) =>
       generateQueue(
         style: anotherQueue.style,
@@ -28,6 +46,8 @@ enum QueuePosition {
         groupingBehavior: anotherQueue.groupingBehavior,
       );
 
+  /// Creates a [NotificationQueue] docked at this position with explicit
+  /// configuration parameters.
   NotificationQueue generateQueue({
     required final QueueStyle style,
     required final double spacing,
@@ -64,6 +84,7 @@ enum QueuePosition {
         groupingBehavior: groupingBehavior,
       );
 
+  /// The [AlignmentGeometry] corresponding to this viewport anchor.
   AlignmentGeometry get alignment {
     switch (this) {
       case topLeft:
@@ -86,6 +107,8 @@ enum QueuePosition {
     }
   }
 
+  /// Default fractional entrance offset used by [SlideTransitionStrategy] when
+  /// no explicit `slideOffset` is provided.
   Offset get defaultSlideOffset {
     switch (this) {
       case topLeft:
@@ -103,6 +126,7 @@ enum QueuePosition {
     }
   }
 
+  /// Human-readable title-case name for this queue anchor (e.g. `'Top Right'`).
   String get displayName {
     switch (this) {
       case QueuePosition.topLeft:

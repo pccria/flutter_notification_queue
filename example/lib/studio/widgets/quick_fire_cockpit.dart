@@ -70,6 +70,10 @@ class QuickFireCockpit extends StatefulWidget {
                 const _ShortcutRow('P', 'Toggle pin / unpin notification'),
                 const _ShortcutRow('S', 'Snooze notification'),
                 const _ShortcutRow(
+                  'Escape',
+                  'Close inline Snooze or Reply picker',
+                ),
+                const _ShortcutRow(
                   'Delete / Backspace',
                   'Dismiss focused card',
                 ),

@@ -124,13 +124,16 @@ class _LiveStageRadarState extends State<LiveStageRadar> {
                   children: [
                     _PulsingDot(isActive: totalActive > 0),
                     const SizedBox(width: 8),
-                    Text(
-                      'STAGE RADAR & LIVE STATUS',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.2,
-                        color: colorScheme.onSurface.withValues(alpha: 0.7),
+                    Flexible(
+                      child: Text(
+                        'STAGE RADAR & LIVE STATUS',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.2,
+                          color: colorScheme.onSurface.withValues(alpha: 0.7),
+                        ),
                       ),
                     ),
                   ],

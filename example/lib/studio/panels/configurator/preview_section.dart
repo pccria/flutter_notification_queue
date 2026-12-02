@@ -157,7 +157,9 @@ class PreviewSection extends StatelessWidget {
           value: draft.actionStyle,
           items: NotificationActionStyle.values,
           itemLabel: (final e) => switch (e) {
-            NotificationActionStyle.none => 'NONE',
+            NotificationActionStyle.none => 'INHERIT CHANNEL DEFAULT',
+            NotificationActionStyle.suppressed =>
+              'SUPPRESS CHANNEL DEFAULTS ([])',
             NotificationActionStyle.button => 'BUTTON',
             NotificationActionStyle.pin => 'PIN TOGGLE',
             NotificationActionStyle.snooze => 'SNOOZE (INSTANT)',
@@ -178,6 +180,26 @@ class PreviewSection extends StatelessWidget {
             initial: draft.actionLabel,
             onChanged: (final v) =>
                 context.read<NotificationBloc>().add(UpdateActionLabel(v)),
+          ),
+          const SizedBox(height: 12),
+          StudioDropdownTile<NotificationActionEmphasis>(
+            label: 'BUTTON EMPHASIS',
+            value: draft.actionEmphasis,
+            items: NotificationActionEmphasis.values,
+            itemLabel: (final e) => e.name.toUpperCase(),
+            onChanged: (final v) {
+              if (v != null) {
+                context.read<NotificationBloc>().add(UpdateActionEmphasis(v));
+              }
+            },
+          ),
+          const SizedBox(height: 8),
+          StudioToggleTile(
+            label: 'DISMISS ON PRESSED',
+            value: draft.dismissOnPressed,
+            onChanged: (final v) => context
+                .read<NotificationBloc>()
+                .add(UpdateDismissOnPressed(dismissOnPressed: v)),
           ),
         ],
         if (draft.actionStyle == NotificationActionStyle.snooze) ...[
@@ -204,12 +226,14 @@ class PreviewSection extends StatelessWidget {
                   color: colorScheme.primary.withValues(alpha: 0.6),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  'Tapping anywhere on the notification fires the action.',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontStyle: FontStyle.italic,
-                    color: colorScheme.onSurface.withValues(alpha: 0.5),
+                Expanded(
+                  child: Text(
+                    'Tapping anywhere on the notification fires the action.',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontStyle: FontStyle.italic,
+                      color: colorScheme.onSurface.withValues(alpha: 0.5),
+                    ),
                   ),
                 ),
               ],
@@ -220,7 +244,7 @@ class PreviewSection extends StatelessWidget {
         // ── Auto-Dismiss ──
         StudioSliderTile(
           label: draft.dismissSeconds == null
-              ? 'AUTO-DISMISS: PERMANENT'
+              ? 'AUTO-DISMISS: OFF (MANUAL)'
               : 'AUTO-DISMISS: ${draft.dismissSeconds}s',
           value: (draft.dismissSeconds ?? 0).toDouble(),
           min: 0,
@@ -241,13 +265,15 @@ class PreviewSection extends StatelessWidget {
                   color: colorScheme.secondary.withValues(alpha: 0.7),
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  'Permanent — user must dismiss manually. '
-                  'Requires a dismiss gesture or close button.',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontStyle: FontStyle.italic,
-                    color: colorScheme.onSurface.withValues(alpha: 0.45),
+                Expanded(
+                  child: Text(
+                    'Permanent — user must dismiss manually. '
+                    'Requires a dismiss gesture or close button.',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontStyle: FontStyle.italic,
+                      color: colorScheme.onSurface.withValues(alpha: 0.45),
+                    ),
                   ),
                 ),
               ],

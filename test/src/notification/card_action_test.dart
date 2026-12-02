@@ -186,8 +186,8 @@ void main() {
             channelName: 'test',
             dismissDuration: const Duration(seconds: 2),
             actions: [
-              Snooze(
-                presets: const [
+              Snooze.presets(
+                const [
                   Duration(minutes: 5),
                   Duration(hours: 1),
                 ],
@@ -334,6 +334,257 @@ void main() {
           find.descendant(of: cleanCardFinder, matching: find.text('Pin')),
           findsNothing,
         );
+      },
+    );
+
+    testWidgets(
+      'Escape closes inline Snooze preset picker and resumes auto-dismiss',
+      (final tester) async {
+        await tester.pumpWidget(buildHost());
+
+        controller.show(
+          const AppNotification(
+            id: 'snooze-escape',
+            message: 'Backup reminder',
+            channelName: 'test',
+            dismissDuration: Duration(seconds: 2),
+            actions: [
+              Snooze.presets([
+                Duration(minutes: 5),
+                Duration(minutes: 15),
+              ]),
+            ],
+          ),
+        );
+        await pumpEntrance(tester);
+
+        await tester.tap(find.text('Snooze'));
+        await pumpEntrance(tester);
+
+        expect(find.text('5m'), findsOneWidget);
+        final state = tester.state<NotificationWidgetState>(
+          find.byType(NotificationWidget),
+        );
+        expect(state.pauseReasons, contains(TimerPauseReason.action));
+
+        // Escape should close the focused inline picker without dismissing card
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await pumpEntrance(tester);
+
+        expect(find.text('Backup reminder'), findsOneWidget);
+        expect(find.text('5m'), findsNothing);
+        expect(find.text('Snooze'), findsOneWidget);
+        expect(state.pauseReasons, isNot(contains(TimerPauseReason.action)));
+
+        // Auto-dismiss should complete normally now
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+        expect(find.text('Backup reminder'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Escape closes inline Reply composer without dismissing notification',
+      (final tester) async {
+        await tester.pumpWidget(buildHost());
+
+        controller.show(
+          AppNotification(
+            id: 'reply-escape',
+            message: 'Ping from QA',
+            channelName: 'test',
+            permanent: true,
+            actions: [
+              Reply(onSubmitted: (final _) {}),
+            ],
+          ),
+        );
+        await pumpEntrance(tester);
+
+        await tester.tap(find.text('Reply'));
+        await pumpEntrance(tester);
+
+        expect(find.byType(TextField), findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await pumpEntrance(tester);
+
+        expect(find.text('Ping from QA'), findsOneWidget);
+        expect(find.byType(TextField), findsNothing);
+        expect(find.text('Reply'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'controller.update replacing actions exits active inline Reply '
+      'and resumes auto-dismiss',
+      (final tester) async {
+        await tester.pumpWidget(buildHost());
+
+        controller.show(
+          AppNotification(
+            id: 'reply-update',
+            message: 'Message from Sam',
+            channelName: 'test',
+            dismissDuration: const Duration(seconds: 2),
+            actions: [
+              Reply(onSubmitted: (final _) {}),
+            ],
+          ),
+        );
+        await pumpEntrance(tester);
+
+        await tester.tap(find.text('Reply'));
+        await pumpEntrance(tester);
+
+        expect(find.byType(TextField), findsOneWidget);
+        final state = tester.state<NotificationWidgetState>(
+          find.byType(NotificationWidget),
+        );
+        expect(state.pauseReasons, contains(TimerPauseReason.action));
+
+        // Replace actions via update() while composer is active
+        controller.update(
+          'reply-update',
+          actions: [
+            Button(label: 'Archived', onPressed: () {}),
+          ],
+        );
+        await pumpEntrance(tester);
+
+        expect(find.byType(TextField), findsNothing);
+        expect(find.text('Archived'), findsOneWidget);
+        expect(state.pauseReasons, isNot(contains(TimerPauseReason.action)));
+
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+        expect(find.text('Message from Sam'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'controller.update preserves custom contextMenuBuilder',
+      (final tester) async {
+        await tester.pumpWidget(buildHost());
+
+        controller.show(
+          AppNotification(
+            id: 'ctx-preserve',
+            message: 'Original body',
+            channelName: 'test',
+            permanent: true,
+            contextMenuBuilder: (final _, final __, final ___) => [
+              const PopupMenuItem<void>(child: Text('Custom Context Item')),
+            ],
+          ),
+        );
+        await pumpEntrance(tester);
+
+        controller.update('ctx-preserve', message: 'Updated body');
+        await tester.pumpAndSettle();
+
+        final cardWidget = tester.widget<NotificationWidget>(
+          find.byType(NotificationWidget),
+        );
+        expect(cardWidget.contextMenuBuilder, isNotNull);
+        expect(cardWidget.toAppNotification().contextMenuBuilder, isNotNull);
+      },
+    );
+
+    testWidgets(
+      'rapid Snooze -> Escape -> Snooze cross-fade avoids shared FocusNode '
+      'conflict and preserves card focus on Escape',
+      (final tester) async {
+        await tester.pumpWidget(buildHost());
+
+        controller.show(
+          const AppNotification(
+            id: 'rapid-toggle',
+            message: 'Rapid toggle test',
+            channelName: 'test',
+            permanent: true,
+            actions: [
+              Snooze.presets([Duration(minutes: 5)]),
+            ],
+          ),
+        );
+        await pumpEntrance(tester);
+
+        // Open, Escape during transition, and immediately re-open
+        await tester.tap(find.text('Snooze'));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pump(const Duration(milliseconds: 50));
+
+        // Re-open while previous inline picker may still be fading out
+        await tester.tap(find.text('Snooze').last);
+        await pumpEntrance(tester);
+
+        expect(find.text('5m'), findsOneWidget);
+
+        // Exit via Escape and verify card holds focus so Delete dismisses it
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await pumpEntrance(tester);
+        expect(find.text('5m'), findsNothing);
+
+        final state = tester.state<NotificationWidgetState>(
+          find.byType(NotificationWidget),
+        );
+        expect(state.isFocused, isTrue);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+        await tester.pumpAndSettle();
+        expect(find.text('Rapid toggle test'), findsNothing);
+      },
+    );
+
+    test(
+      'Snooze.presets asserts when an empty preset list is provided',
+      () {
+        expect(
+          () => Snooze.presets(const []),
+          throwsAssertionError,
+        );
+      },
+    );
+
+    testWidgets(
+      'Reply composer disables Send button when input is empty or whitespace',
+      (final tester) async {
+        String? submittedText;
+        await tester.pumpWidget(buildHost());
+
+        controller.show(
+          AppNotification(
+            id: 'reply-empty-disable',
+            message: 'Message with reply',
+            channelName: 'test',
+            permanent: true,
+            actions: [
+              Reply(onSubmitted: (final text) => submittedText = text),
+            ],
+          ),
+        );
+        await pumpEntrance(tester);
+
+        await tester.tap(find.text('Reply'));
+        await pumpEntrance(tester);
+
+        final sendFinder = find.widgetWithIcon(IconButton, Icons.send_rounded);
+        expect(sendFinder, findsOneWidget);
+        expect(tester.widget<IconButton>(sendFinder).onPressed, isNull);
+
+        await tester.enterText(find.byType(TextField), '   ');
+        await tester.pump();
+        expect(tester.widget<IconButton>(sendFinder).onPressed, isNull);
+
+        await tester.enterText(find.byType(TextField), 'Hello!');
+        await tester.pump();
+        expect(tester.widget<IconButton>(sendFinder).onPressed, isNotNull);
+
+        await tester.tap(sendFinder);
+        await tester.pumpAndSettle();
+        expect(submittedText, equals('Hello!'));
       },
     );
   });

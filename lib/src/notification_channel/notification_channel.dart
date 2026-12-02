@@ -1,7 +1,6 @@
 // ignore_for_file: comment_references
 
 import 'package:flutter/material.dart';
-import 'package:meta/meta.dart';
 
 import '../enums/enums.dart';
 import '../notification/notification_action.dart';
@@ -12,8 +11,11 @@ const warningColor = Color(0xFFC97725);
 const errorColor = Color(0xFFD03332);
 const successColor = Color(0xFF2D7512);
 
+/// Defines channel-level defaults, routing, and theme configuration for
+/// notifications matching [name].
 @immutable
 class NotificationChannel {
+  /// Creates the built-in `'default'` fallback channel.
   factory NotificationChannel.defaultChannel({
     final String? description = 'Default notification channel.',
     final QueuePosition? position,
@@ -44,6 +46,8 @@ class NotificationChannel {
         defaultActions: defaultActions,
       );
 
+  /// Creates the built-in `'success'` channel with an optimistic accent
+  /// color and check icon.
   factory NotificationChannel.successChannel({
     final String? description = 'Success notification channel.',
     final QueuePosition? position,
@@ -74,6 +78,8 @@ class NotificationChannel {
         defaultActions: defaultActions,
       );
 
+  /// Creates the built-in `'info'` channel with low default priority and an
+  /// info icon.
   factory NotificationChannel.infoChannel({
     final String? description = 'Info notification channel.',
     final QueuePosition? position,
@@ -104,6 +110,8 @@ class NotificationChannel {
         defaultActions: defaultActions,
       );
 
+  /// Creates the built-in `'error'` channel with high default priority and
+  /// an error icon.
   factory NotificationChannel.errorChannel({
     final String? description = 'Error notification channel.',
     final QueuePosition? position,
@@ -134,6 +142,8 @@ class NotificationChannel {
         defaultActions: defaultActions,
       );
 
+  /// Creates the built-in `'warning'` channel with an amber accent and
+  /// warning icon.
   factory NotificationChannel.warningChannel({
     final String? description = 'Warning notification channel.',
     final QueuePosition? position,
@@ -163,12 +173,15 @@ class NotificationChannel {
         theme: theme,
         defaultActions: defaultActions,
       );
+
+  /// Creates a notification channel named [name] with optional routing,
+  /// appearance, and action defaults.
   const NotificationChannel({
     required this.name,
     this.description,
     this.position,
     this.enabled = true,
-    this.vibrate = true,
+    this.vibrate = false,
     this.theme,
     this.defaultColor,
     this.defaultForegroundColor,
@@ -179,9 +192,11 @@ class NotificationChannel {
     this.defaultActions = const [],
   });
 
-  /// Channel Name
+  /// Unique channel identifier string (e.g. `'info'`, `'orders'`).
   final String name;
 
+  /// Returns the built-in `'success'`, `'info'`, `'error'`, and `'warning'`
+  /// channels configured with shared defaults.
   static Set<NotificationChannel> standardChannels({
     final QueuePosition? position,
     final Duration? defaultDismissDuration = const Duration(seconds: 5),
@@ -215,39 +230,32 @@ class NotificationChannel {
         ),
       };
 
-  /// A brief description of Channel Intention
+  /// Human-readable summary describing the domain intent of this channel.
   final String? description;
 
-  /// Whether [NotificationWidget]s from this channel should be shown.
+  /// Whether notifications from this channel should be shown.
   ///
-  /// When `false`, calls to [NotificationWidget.show] for notifications
+  /// When `false`, calls to [NotificationController.show] for notifications
   /// belonging to this channel are silently dropped by the coordinator.
   final bool enabled;
 
-  /// Whether [NotificationWidget]s from this channel should trigger haptic
-  /// feedback when they appear.
+  /// Whether notifications on this channel trigger device haptic feedback
+  /// (`HapticFeedback.vibrate()`) when first presented on screen.
   ///
-  /// > **Note**: Haptic feedback is currently driven at the gesture level
-  /// > (on drag-start, slot-enter, and confirm). Per-channel vibration on
-  /// > entry is planned. Setting this to `true` has no effect yet.
-  @experimental
+  /// Defaults to `false` across all constructors and built-in channels.
   final bool vibrate;
 
-  /// [NotificationChannel]'s default [NotificationQueue].
+  /// Default [NotificationQueue] position for notifications on this channel.
   ///
-  /// This binds the Channel [NotificationWidget]s to a [NotificationQueue]
-  /// based on the [position].
-  /// [NotificationQueue.position] position will override
-  /// [NotificationChannel.position]
-  /// if available.
-  /// If null, binds to the system's default [NotificationQueue].
+  /// Binds channel notifications to a [NotificationQueue] based on
+  /// [position], unless overridden by `targetPosition` on dispatch.
+  /// If `null`, binds to the system's default [NotificationQueue].
   final QueuePosition? position;
 
-  /// Default duration of channel [NotificationWidget]s.
+  /// Default dismiss duration of notifications on this channel.
   ///
-  /// [NotificationWidget.dismissDuration]s will override with
-  /// [NotificationChannel.defaultDismissDuration]
-  /// If set to null, channel [NotificationWidget]s will be permanent.
+  /// Overridden when [AppNotification.dismissDuration] is non-null. If `null`
+  /// on both, notifications remain permanent until dismissed.
   final Duration? defaultDismissDuration;
 
   /// Default priority of channel notifications.
@@ -259,10 +267,9 @@ class NotificationChannel {
 
   /// Default notification color of the channel.
   ///
-  /// Colors icon, borders and filled [QueueStyle]s' background color.
-  /// [NotificationWidget]s can override with [NotificationWidget.color].
-  /// Filled [QueueStyle]s will color notification body and foreground
-  /// according to this.
+  /// Colors icon, borders, and filled [QueueStyle] backgrounds.
+  /// Filled [QueueStyle]s derive body and high-contrast foreground colors from
+  /// this token unless overridden via [AppNotification.accentColor].
   @Deprecated(
     'Use theme: NotificationThemeData(color: ...) instead. '
     'Scheduled for removal in v0.6.0.',
@@ -271,36 +278,30 @@ class NotificationChannel {
 
   /// Default foreground color of channel notifications.
   ///
-  /// Colors text, close, expand and action buttons and progressIndicator.
-  /// [NotificationWidget]s can override with
-  /// [NotificationWidget.foregroundColor].
-  /// Filled [QueueStyle]s will ignore foreground color and color notification
-  /// foreground using a high-contrast color to [defaultColor].
+  /// Colors text, close, expand, action buttons, and the progress indicator.
+  /// Filled [QueueStyle]s derive foreground contrast from [defaultColor].
   @Deprecated(
     'Use theme: NotificationThemeData(foregroundColor: ...) instead. '
     'Scheduled for removal in v0.6.0.',
   )
   final Color? defaultForegroundColor;
 
-  /// Default background color of [NotificationChannel]'s
-  /// [NotificationWidget]s.
+  /// Default background color of notifications on this channel.
   ///
-  /// Colors notification body.
-  /// [NotificationWidget]s can override with
-  /// [NotificationWidget.backgroundColor].
-  /// Filled [QueueStyle]s will ignore background color and color notification
-  /// body with [defaultColor].
+  /// Colors the notification card body when not using [FilledQueueStyle].
   @Deprecated(
     'Use theme: NotificationThemeData(backgroundColor: ...) instead. '
     'Scheduled for removal in v0.6.0.',
   )
   final Color? defaultBackgroundColor;
 
-  /// Default channel Icon
+  /// Default leading icon widget for notifications on this channel.
   final Widget? defaultIcon;
 
   /// Default actions inherited by notifications routed through this channel
-  /// when they do not explicitly specify `actions`.
+  /// when [AppNotification.actions] is `null`.
+  ///
+  /// Notifications can pass `const []` to suppress channel defaults.
   final List<NotificationAction> defaultActions;
 
   /// Creates a copy of this [NotificationChannel] with the given fields

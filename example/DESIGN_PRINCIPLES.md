@@ -31,7 +31,7 @@ A developer exploring the studio must intuitively understand how the library ope
    - Supplies shared channel theme (chromatic tokens and typography).
 3. **`NotificationQueue` (The Spatial Container)**:
    - Anchored to one of the 9 screen positions (`QueuePosition.topLeft`, `topCenter`, etc.).
-   - Governs stack capacity (`maxStackSize`), physics, spacing, margins, spatial card archetype (`QueueStyle`), and gesture behaviors (`Dismiss`, `Snooze`, `Pin`, `Relocate`).
+   - Governs stack capacity (`maxStackSize`), physics, spacing, margins, spatial card archetype (`QueueStyle`), and gesture behaviors (`Dismiss`, `Reorder`, `Relocate`, `ReorderAndRelocate`, `Disabled`).
 4. **`NotificationController` & `NotificationScope` (The Surface Owner)**:
    - `NotificationController` owns the reactive state and contextless dispatch API.
    - `NotificationScope` attaches to the widget tree and manages overlay portals.
@@ -59,7 +59,7 @@ A developer exploring the studio must intuitively understand how the library ope
 ### Principle III: Cause-and-Effect Proximity (Zero Feedback Distance)
 *Actions must produce immediate, tangible physical manifestations on screen.*
 - The Studio must never use static mocked cards where real notifications can be fired.
-- Toggling a gesture (e.g., `DragBehavior: Snooze(5s)`) must allow the user to immediately swipe the spawned notification, watch it disappear, count down in the live Event Log, and resurface.
+- Toggling a gesture (e.g., `DragBehavior: Dismiss` or `NotificationAction: Snooze.presets([...])`) must allow the user to immediately swipe or interact with the spawned notification, watch it react, and inspect events in the live Event Log.
 - Learning occurs when developers physically feel the gesture physics and observe corresponding lifecycle events in real time.
 
 ### Principle IV: Production-Grade Code Provenance (Copy-Paste Fidelity)

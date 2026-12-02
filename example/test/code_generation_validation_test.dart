@@ -200,7 +200,7 @@ void main() {
       const setup = StudioSetup(
         queues: {
           QueuePosition.topCenter: QueueSetup(
-            dragDismissEgress: DismissEgressOption.natural,
+            dragDismissEgress: DismissEgressOption.outward,
             dragDismissThreshold: 0.55,
             dragEscapeVelocity: 850.0,
           ),
@@ -217,7 +217,7 @@ void main() {
         code,
         contains(
           'dragBehavior: const Dismiss(egress: '
-          'const DismissEgress.natural(), '
+          'const DismissEgress.outward(), '
           'dismissThreshold: 0.55, '
           'escapeVelocity: 850.0),',
         ),
@@ -691,6 +691,44 @@ void main() {
       expect(code, contains('onPressed: () {},'));
     });
 
+    test('emits emphasis and dismissOnPressed: false when non-default', () {
+      const draft = NotificationDraft(
+        actionStyle: NotificationActionStyle.button,
+        actionLabel: 'REVOKE',
+        actionEmphasis: NotificationActionEmphasis.destructive,
+        dismissOnPressed: false,
+      );
+      final code = generateCode(
+        setup: const StudioSetup(queues: {}, channels: {}),
+        draft: draft,
+        scope: CodeSnippetScope.dispatchOnly,
+      );
+
+      expect(
+        code,
+        contains('emphasis: NotificationActionEmphasis.destructive,'),
+      );
+      expect(code, contains('dismissOnPressed: false,'));
+    });
+
+    test('escapes quotes and dollar signs in generated code', () {
+      const draft = NotificationDraft(
+        title: "Don't miss this",
+        message: 'Save \$50 on renewal',
+        actionStyle: NotificationActionStyle.button,
+        actionLabel: "Let's Go",
+      );
+      final code = generateCode(
+        setup: const StudioSetup(queues: {}, channels: {}),
+        draft: draft,
+        scope: CodeSnippetScope.dispatchOnly,
+      );
+
+      expect(code, contains(r"title: 'Don\'t miss this',"));
+      expect(code, contains(r"message: 'Save \$50 on renewal',"));
+      expect(code, contains(r"label: 'Let\'s Go',"));
+    });
+
     test('emits Pin, Snooze, Reply, and multiAction snippets', () {
       final pinCode = generateCode(
         setup: const StudioSetup(queues: {}, channels: {}),
@@ -707,8 +745,7 @@ void main() {
         ),
         scope: CodeSnippetScope.dispatchOnly,
       );
-      expect(snoozePresetsCode, contains('Snooze('));
-      expect(snoozePresetsCode, contains('presets: ['));
+      expect(snoozePresetsCode, contains('Snooze.presets(['));
 
       final replyCode = generateCode(
         setup: const StudioSetup(queues: {}, channels: {}),
@@ -718,6 +755,34 @@ void main() {
         scope: CodeSnippetScope.dispatchOnly,
       );
       expect(replyCode, contains('Reply(onSubmitted: (final text) {}),'));
+
+      final suppressedCode = generateCode(
+        setup: const StudioSetup(queues: {}, channels: {}),
+        draft: const NotificationDraft(
+          actionStyle: NotificationActionStyle.suppressed,
+        ),
+        scope: CodeSnippetScope.dispatchOnly,
+      );
+      expect(suppressedCode, contains('actions: const [],'));
+    });
+
+    test('emits defaultActions for ChannelSetup with non-none actionsPreset',
+        () {
+      const setup = StudioSetup(
+        queues: {},
+        channels: {
+          'reminders': ChannelSetup(
+            name: 'reminders',
+            actionsPreset: ChannelActionsPreset.pin,
+          ),
+        },
+      );
+      final code = generateCode(
+        setup: setup,
+        draft: const NotificationDraft(),
+        scope: CodeSnippetScope.channelsOnly,
+      );
+      expect(code, contains('defaultActions: const [Pin()],'));
     });
 
     test('emits TapToAct for onTap actionStyle', () {

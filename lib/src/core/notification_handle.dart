@@ -29,6 +29,8 @@ class NotificationHandle {
 
   /// Updates this notification in place with the specified fields.
   ///
+  /// Pass non-null [actions] (including `const []`) to replace the current
+  /// footer actions, or omit it to preserve them.
   /// Set [resetTimer] to `true` to restart the auto-dismiss countdown.
   /// Returns `true` if the notification was active or pending and updated.
   bool update({

@@ -1,13 +1,14 @@
 # Changelog
 
-## [0.8.0-dev] - unreleased
+## [0.8.0] - 2026-12-03
 
 ### Architecture Modularization & Clean Code
 - **Sealed Card Actions Framework (`R-05`)**:
   - Redesigned `NotificationAction` into an idiomatic Dart 3 `sealed class` hierarchy matching FNQ's direct naming style (`Button`, `Pin`, `Snooze`, `Reply`) with zero factory-alias duplication.
   - Replaced single `AppNotification.action` with `List<NotificationAction>? actions`, paired with `NotificationChannel.defaultActions` for clean channel-to-notification cascade inheritance (pass `actions: const []` to suppress channel defaults).
   - Implemented `NotificationActionEmphasis` (`standard`, `primary`, `destructive`) and `Button.dismissOnPressed` for non-destructive utilities like Copy or Retry.
-  - Built unified inline footer replacement inside `NotificationCardActions` for `Snooze(presets: [...])` duration chips and `Reply` inline text composition, automatically locking the dismiss countdown via `TimerPauseReason.action` and isolating typing shortcuts (`E`/`P`/`S`/`Backspace`) cleanly.
+  - Built unified inline footer replacement inside `NotificationCardActions` for `Snooze.presets([...])` duration chips and `Reply` inline text composition (disabling send on blank input), automatically locking the dismiss countdown via `TimerPauseReason.action` and isolating typing shortcuts (`E`/`P`/`S`/`Backspace`) cleanly.
+  - Split `Snooze` into `const Snooze({duration, ...})` and `const Snooze.presets([...])` for compile-time mutual exclusion, mirrored `Reply` and `Snooze.presets` into default context menus and `Semantics.customSemanticsActions` alongside `Pin.onPressed` callbacks, and added long-press touch access for the context menu whenever `longPressDragBehavior` is `Disabled`.
   - Added dedicated test coverage in `test/src/notification/card_action_test.dart` and aligned Studio previews & code generation.
 - **Notification Card Subcomponent Decomposition (`R-08`)**:
   - Decomposed monolithic `NotificationWidgetState` into internal modular subcomponents (hidden from the public barrel):
@@ -33,13 +34,18 @@
   - Added isolated unit test coverage in `queue_relocation_engine_test.dart`.
 
 ### Breaking Changes & Legacy Purge
+- **Rationalized `DismissEgress` Policies & Flight Fixes**:
+  - Collapsed overlapping `DismissEgress.natural()` and `DismissEgress.cross()` into three self-explanatory, orthogonal policies: `horizontal({allowLeft, allowRight})`, `outward()` (adjacent display edge(s): `topCenter` up, `bottomCenter` down, `centerLeft`/`centerRight` outward, corners adjacent bezels with inward diagonal rejection), and `any()`.
+  - Fixed `EgressFlightOverlay` flying rightward on slow/zero-velocity left or upward threshold commits, eliminated the 1-frame snap between viscously damped drag offsets and flight start, and added a `120 px` minimum vertical extent floor with continuous diagonal progress normalization.
 - **Purge Obsolete Screen-Edge Targets & Legacy Drag Intents (`R-01`, `R-02`, `R-03`, `R-05`)**:
   - Removed deprecated `enum DismissZone` and `Dismiss.zones` constructor parameter.
   - Deleted obsolete screen-edge target machinery (`DismissalTargets` ~916 LOC) and `DismissFeedbackOverlay` (~267 LOC).
   - Converted `DismissGesturePlugin` to a pure, streamlined implementation driving card-centric `DismissEgress` and `EgressFeedbackOverlay` without legacy zone compatibility shims.
   - Removed legacy drop-zone resolver `edgesFromDismissZone`.
-  - Removed obsolete full-card edge-drag intent behaviors (`Pin`, `Snooze`, `CustomAction` in `drag_intents.dart`), their gesture plugins, and legacy `IntentTargets` screen-edge overlays (~953 LOC). Use `controller.pin()` / `controller.snooze()` and desktop context menu actions directly while the rationalized `NotificationAction` model is finalized.
-  - Streamlined Studio configurator and snippet generators accordingly.
+  - Removed obsolete full-card edge-drag intent behaviors (`Pin`, `Snooze`, `CustomAction` in `drag_intents.dart`), their gesture plugins, legacy `IntentTargets` screen-edge overlays (~953 LOC), and orphaned `NotificationCustomActionTriggered` / `NotificationBuilder` / `AppNotification.builder`. Superseded by sealed `NotificationAction` footer controls (`Button`, `Pin`, `Snooze`, `Reply`), `controller.pin()` / `controller.snooze()`, and desktop context menus.
+  - Wired `NotificationChannel.vibrate` (`false` by default across all constructors) to emit `HapticFeedback.vibrate()` when active cards present on screen.
+  - Added [`doc/migration_v0_8.md`](doc/migration_v0_8.md), refreshed architecture/API/accessibility docs, and recorded post-`v0.8.0` action maturation follow-ups (`M-01`–`M-05`) in [`doc/roadmap.md`](doc/roadmap.md).
+  - Streamlined Studio configurator, `LiveCardPreview` gesture sandbox, and snippet generators accordingly.
 
 ## [0.7.2] - 2026-11-21
 

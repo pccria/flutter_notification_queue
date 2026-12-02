@@ -190,8 +190,9 @@ class ProjectInfoDialog extends StatelessWidget {
                         icon: Icons.grid_view_rounded,
                         title: 'Spatial Position Routing',
                         description:
-                            '9-anchor layout model governing max stack '
-                            'limits, physics, and dynamic queue positions.',
+                            '8-anchor perimeter layout model governing max '
+                            'stack limits, physics, and dynamic queue '
+                            'positions.',
                       ),
                       const SizedBox(height: 8),
                       const _CapabilityTile(

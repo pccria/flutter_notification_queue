@@ -7,6 +7,7 @@ part of 'notification_queue.dart';
 @immutable
 //ignore: one_member_abstracts
 abstract class NotificationTransition {
+  /// Base constructor for [NotificationTransition] strategies.
   const NotificationTransition();
 
   /// Builds the transition widget.
@@ -35,8 +36,10 @@ typedef NotificationTransitionBuilder = Widget Function(
 /// Use this to create one-off custom transitions without subclassing
 /// [NotificationTransition].
 class BuilderTransitionStrategy extends NotificationTransition {
+  /// Creates a transition delegating animation wrapping to [builder].
   const BuilderTransitionStrategy(this.builder);
 
+  /// Callback returning the animated wrapper around the notification card.
   final NotificationTransitionBuilder builder;
 
   @override
@@ -52,6 +55,7 @@ class BuilderTransitionStrategy extends NotificationTransition {
 /// The standard transition: Slides in from the queue's specific offset
 /// while fading in.
 class SlideTransitionStrategy extends NotificationTransition {
+  /// Creates a directional slide-and-fade transition.
   const SlideTransitionStrategy({
     this.slideOffset,
     this.curve = Curves.easeOutQuad,
@@ -134,6 +138,7 @@ class _SlideAndFadeTransition extends AnimatedWidget {
 
 /// A simple Fade transition (Standard Opacity).
 class FadeTransitionStrategy extends NotificationTransition {
+  /// Creates an opacity fade transition.
   const FadeTransitionStrategy({
     this.curve = Curves.easeOutQuad,
     this.reverseCurve = Curves.easeInQuad,
@@ -186,6 +191,7 @@ class _FadeTransitionWidget extends AnimatedWidget {
 
 /// A Scale (Pop-in) transition.
 class ScaleTransitionStrategy extends NotificationTransition {
+  /// Creates a pop-in scale-and-fade transition.
   const ScaleTransitionStrategy({
     this.alignment = Alignment.center,
     this.initialScale = 0.8,

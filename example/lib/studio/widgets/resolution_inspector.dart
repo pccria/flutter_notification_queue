@@ -3,10 +3,11 @@ import 'package:flutter_notification_queue/flutter_notification_queue.dart';
 
 import '../bloc/notification_bloc.dart';
 import '../bloc/setup_bloc.dart';
+import '../models/channel_setup.dart';
 import '../studio_theme.dart';
 
-/// An interactive inspector displaying the two decoupled gears
-/// (Structure & Chromatics) in action across the NFQ cascade.
+/// An interactive inspector displaying the three decoupled gears
+/// (Structure, Chromatics, and Actions) in action across the NFQ cascade.
 class ResolutionInspector extends StatelessWidget {
   const ResolutionInspector({
     required this.setupState,
@@ -51,6 +52,46 @@ class ResolutionInspector extends StatelessWidget {
       themeResolutionSource = 'Ambient App Theme';
     }
 
+    // 3. Resolve Gear 3: Footer Actions Cascade
+    final channelActions =
+        channelSetup?.actionsPreset ?? ChannelActionsPreset.none;
+    final (String effectiveActionsLabel, String actionsResolutionSource) =
+        switch (draft.actionStyle) {
+      NotificationActionStyle.none =>
+        channelActions != ChannelActionsPreset.none
+            ? (
+                channelActions.label,
+                'Channel (#${draft.channelName} defaultActions)',
+              )
+            : ('None', 'No channel defaults'),
+      NotificationActionStyle.suppressed => (
+          'Suppressed (const [])',
+          'Notification Override',
+        ),
+      NotificationActionStyle.button => (
+          'Button (${draft.actionLabel})',
+          'Notification Override',
+        ),
+      NotificationActionStyle.pin => ('Pin', 'Notification Override'),
+      NotificationActionStyle.snooze => (
+          'Snooze (${draft.snoozeDurationSeconds}s)',
+          'Notification Override',
+        ),
+      NotificationActionStyle.snoozePresets => (
+          'Snooze (Presets)',
+          'Notification Override',
+        ),
+      NotificationActionStyle.reply => ('Reply', 'Notification Override'),
+      NotificationActionStyle.multiAction => (
+          'Reply + Snooze + Pin',
+          'Notification Override',
+        ),
+      NotificationActionStyle.onTap => (
+          'TapToAct (Card)',
+          'Notification Override',
+        ),
+    };
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -92,7 +133,7 @@ class ResolutionInspector extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
-                  '2 ATTACHED GEARS',
+                  '3 ATTACHED GEARS',
                   style: TextStyle(
                     fontSize: 8,
                     fontWeight: FontWeight.bold,
@@ -215,6 +256,60 @@ class ResolutionInspector extends StatelessWidget {
               ),
               Text(
                 'from $themeResolutionSource',
+                style: TextStyle(
+                  fontSize: 9,
+                  fontStyle: FontStyle.italic,
+                  color: colorScheme.onSurface.withValues(alpha: 0.5),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          // Gear 3
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: colorScheme.secondary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Icon(
+                  Icons.touch_app_rounded,
+                  size: 12,
+                  color: colorScheme.secondary,
+                ),
+              ),
+              Text(
+                'GEAR 3 (ACTIONS):',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurface.withValues(alpha: 0.65),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(
+                    color: colorScheme.onSurface.withValues(alpha: 0.12),
+                  ),
+                ),
+                child: Text(
+                  effectiveActionsLabel,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              Text(
+                'from $actionsResolutionSource',
                 style: TextStyle(
                   fontSize: 9,
                   fontStyle: FontStyle.italic,

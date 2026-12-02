@@ -95,27 +95,44 @@ final class Pin extends NotificationAction {
 
 /// Retention action that temporarily hides and re-queues a notification.
 final class Snooze extends NotificationAction {
-  /// Creates a snooze retention action.
+  /// Creates a fixed-duration or fallback snooze retention action.
   ///
-  /// When [presets] is empty (default), tapping snoozes immediately for
-  /// [duration] (falling back to the notification/channel duration or 10 s).
-  /// When [presets] is non-empty, tapping replaces the footer action row
-  /// inline with preset duration chips and pauses the dismiss timer until a
-  /// duration is selected or cancelled.
+  /// Tapping snoozes immediately for [duration] (falling back to the
+  /// notification/channel duration or 10 s when `null`).
+  ///
+  /// To display selectable inline preset duration chips instead, use
+  /// [Snooze.presets].
   const Snooze({
     this.duration,
-    this.presets = const [],
     this.onSnoozed,
     super.label,
     super.icon,
     super.emphasis = NotificationActionEmphasis.standard,
     super.focusNode,
-  });
+  }) : presets = const [];
+
+  /// Creates a snooze retention action offering selectable inline [presets].
+  ///
+  /// Tapping replaces the footer action row inline with preset duration chips
+  /// and pauses the dismiss timer until a duration is selected or cancelled.
+  const Snooze.presets(
+    this.presets, {
+    this.onSnoozed,
+    super.label,
+    super.icon,
+    super.emphasis = NotificationActionEmphasis.standard,
+    super.focusNode,
+  })  : duration = null,
+        assert(
+          !identical(presets, const <Duration>[]),
+          'Snooze.presets requires a non-empty list of durations.',
+        );
 
   /// Fixed snooze duration used when [presets] is empty.
   final Duration? duration;
 
-  /// Candidate snooze durations displayed inline when tapped.
+  /// Candidate snooze durations displayed inline when constructed with
+  /// [Snooze.presets].
   final List<Duration> presets;
 
   /// Optional callback notified with the chosen snooze duration.

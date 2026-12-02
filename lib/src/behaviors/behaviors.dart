@@ -2,6 +2,8 @@
 
 library;
 
+import 'dart:math' show sqrt;
+
 import 'package:flutter/widgets.dart';
 
 import '../enums/enums.dart';

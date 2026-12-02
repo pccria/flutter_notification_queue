@@ -304,10 +304,7 @@ final _scenarios = [
         actions: [
           Button(
             label: 'OK',
-            onPressed: () {
-              scope.dismiss(notification);
-              debugPrint('[Scenario] Sticky Alert OK tapped');
-            },
+            onPressed: () => debugPrint('[Scenario] Sticky Alert OK tapped'),
           ),
         ],
       );
@@ -654,7 +651,7 @@ final _scenarios = [
   // ── 13. Interactive Snooze & Return ──
   _Scenario(
     title: 'Interactive Snooze & Return',
-    subtitle: 'Tap SNOOZE — programmatic snooze hides and resurfaces after 5s.',
+    subtitle: 'Tap SNOOZE to choose an inline preset (5s, 15s, 1m).',
     icon: Icons.snooze_rounded,
     color: const Color(0xFFFB7185),
     onFire: (final context) {
@@ -664,13 +661,11 @@ final _scenarios = [
         channelName: 'info',
         dismissDuration: Duration(seconds: 25),
         actions: [
-          Snooze(
-            presets: [
-              Duration(seconds: 5),
-              Duration(seconds: 15),
-              Duration(minutes: 1),
-            ],
-          ),
+          Snooze.presets([
+            Duration(seconds: 5),
+            Duration(seconds: 15),
+            Duration(minutes: 1),
+          ]),
         ],
       );
       _ctrl(context).show(notification);
@@ -693,15 +688,12 @@ final _scenarios = [
         channelName: 'warning',
         permanent: true,
         priority: NotificationPriority.critical,
-        dismissDuration: null,
+        dismissDuration: const Duration(seconds: 6),
         actions: [
           Button(
             label: 'ACKNOWLEDGE & UNPIN',
-            onPressed: () {
-              scope
-                ..unpin(notification)
-                ..dismiss(notification);
-            },
+            dismissOnPressed: false,
+            onPressed: () => scope.unpin(notification),
           ),
         ],
       );

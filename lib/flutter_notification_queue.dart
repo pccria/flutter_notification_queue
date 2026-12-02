@@ -7,7 +7,6 @@ export 'src/core/core.dart'
         NotificationA11yOptions,
         NotificationChannelRouteUpdated,
         NotificationController,
-        NotificationCustomActionTriggered,
         NotificationDismissed,
         NotificationEvent,
         NotificationGroupCollapsed,

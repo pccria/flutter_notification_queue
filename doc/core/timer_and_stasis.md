@@ -62,6 +62,7 @@ enum TimerPauseReason {
   touchHold,
   expanded,
   contextMenu,
+  action,
   pinned,
 }
 ```
@@ -95,15 +96,17 @@ Triggered directly on the individual `NotificationWidget`:
 - **Drag (`TimerPauseReason.drag`)**: Activated as soon as pointer panning
   commences; released when the card commits or snaps back.
 - **Expanded (`TimerPauseReason.expanded`)**: Activated when a user taps a card
-  to inspect extended content (`TapBehavior.expand`).
+  to inspect extended content (`TapToExpand`).
 - **Context Menu (`TimerPauseReason.contextMenu`)**: Activated when a secondary
   click or desktop right-click menu is opened.
+- **Inline Action (`TimerPauseReason.action`)**: Activated when an inline
+  `Snooze.presets([...])` picker or `Reply` composer is open in the footer.
 - **Pinned (`TimerPauseReason.pinned`)**: Explicitly marks a notification as
-  permanent until user dismisses it manually.
+  permanent until user dismisses or unpins it manually.
 
 ### 3.2. Group-Level Stasis
 When a queue group is expanded into a multi-card peek stack
-(`GroupingBehavior`), timer countdowns across all cards in the group are
+(`QueueGroupingBehavior`), timer countdowns across all cards in the group are
 frozen so the user can inspect stacked items without cards expiring.
 
 ### 3.3. Queue-Level Stasis

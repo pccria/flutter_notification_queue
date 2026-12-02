@@ -50,7 +50,8 @@ graph TD
   `NotificationScope`.
 - Active `QueueWidget` mounts and renders the card into the spatial stack.
 - The notification animates onto the screen using its configured entrance
-  transition (`Slide`, `Scale`, `Fade`).
+  transition (`SlideTransitionStrategy`, `ScaleTransitionStrategy`,
+  `FadeTransitionStrategy`, `BuilderTransitionStrategy`).
 
 ---
 
@@ -66,6 +67,9 @@ graph TD
   - **Context Menu**: Opening secondary click menu adds
     `TimerPauseReason.contextMenu`.
   - **Expanded Deck**: Tapping to expand adds `TimerPauseReason.expanded`.
+  - **Inline Action Control**: Opening an inline `Snooze` preset picker or
+    `Reply` composer adds `TimerPauseReason.action` and yields card
+    shortcuts (`E`, `P`, `S`, `Backspace`) cleanly (`Escape` closes).
 - **Queue-Level Stasis**:
   - Reordering or relocating cards freezes all cards across affected queues
     via `NotificationTimerScope(enabled: !isQueuePaused)`.

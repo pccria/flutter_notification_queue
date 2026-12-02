@@ -154,13 +154,19 @@ String generateCode({
   return buf.toString();
 }
 
+String _escapeSingleQuoted(final String raw) => raw
+    .replaceAll(r'\', r'\\')
+    .replaceAll("'", r"\'")
+    .replaceAll(r'$', r'\$')
+    .replaceAll('\n', r'\n');
+
 void _writeDispatch(final StringBuffer buf, final NotificationDraft draft) {
   buf
     ..writeln('controller.show(')
     ..writeln('  AppNotification(')
-    ..writeln("    title: '${draft.title}',")
-    ..writeln("    message: '${draft.message}',")
-    ..writeln("    channelName: '${draft.channelName}',");
+    ..writeln("    title: '${_escapeSingleQuoted(draft.title)}',")
+    ..writeln("    message: '${_escapeSingleQuoted(draft.message)}',")
+    ..writeln("    channelName: '${_escapeSingleQuoted(draft.channelName)}',");
 
   if (draft.priority != null) {
     buf.writeln(
@@ -184,11 +190,25 @@ void _writeDispatch(final StringBuffer buf, final NotificationDraft draft) {
   switch (draft.actionStyle) {
     case NotificationActionStyle.none:
       break;
+    case NotificationActionStyle.suppressed:
+      buf.writeln('    actions: const [],');
     case NotificationActionStyle.button:
       buf
         ..writeln('    actions: [')
         ..writeln('      Button(')
-        ..writeln("        label: '${draft.actionLabel}',")
+        ..writeln(
+          "        label: '${_escapeSingleQuoted(draft.actionLabel)}',",
+        );
+      if (draft.actionEmphasis != NotificationActionEmphasis.standard) {
+        buf.writeln(
+          '        emphasis: '
+          'NotificationActionEmphasis.${draft.actionEmphasis.name},',
+        );
+      }
+      if (!draft.dismissOnPressed) {
+        buf.writeln('        dismissOnPressed: false,');
+      }
+      buf
         ..writeln('        onPressed: () {},')
         ..writeln('      ),')
         ..writeln('    ],');
@@ -207,13 +227,11 @@ void _writeDispatch(final StringBuffer buf, final NotificationDraft draft) {
     case NotificationActionStyle.snoozePresets:
       buf
         ..writeln('    actions: const [')
-        ..writeln('      Snooze(')
-        ..writeln('        presets: [')
-        ..writeln('          Duration(seconds: 5),')
-        ..writeln('          Duration(minutes: 5),')
-        ..writeln('          Duration(minutes: 15),')
-        ..writeln('        ],')
-        ..writeln('      ),')
+        ..writeln('      Snooze.presets([')
+        ..writeln('        Duration(seconds: 5),')
+        ..writeln('        Duration(minutes: 5),')
+        ..writeln('        Duration(minutes: 15),')
+        ..writeln('      ]),')
         ..writeln('    ],');
     case NotificationActionStyle.reply:
       buf
@@ -224,13 +242,11 @@ void _writeDispatch(final StringBuffer buf, final NotificationDraft draft) {
       buf
         ..writeln('    actions: [')
         ..writeln('      Reply(onSubmitted: (final text) {}),')
-        ..writeln('      const Snooze(')
-        ..writeln('        presets: [')
-        ..writeln('          Duration(seconds: 5),')
-        ..writeln('          Duration(minutes: 5),')
-        ..writeln('          Duration(minutes: 15),')
-        ..writeln('        ],')
-        ..writeln('      ),')
+        ..writeln('      const Snooze.presets([')
+        ..writeln('        Duration(seconds: 5),')
+        ..writeln('        Duration(minutes: 5),')
+        ..writeln('        Duration(minutes: 15),')
+        ..writeln('      ]),')
         ..writeln('      const Pin(),')
         ..writeln('    ],');
     case NotificationActionStyle.onTap:
@@ -349,9 +365,11 @@ void _writeQueue(
 void _writeChannel(final StringBuffer buf, final ChannelSetup c) {
   buf
     ..writeln('    NotificationChannel(')
-    ..writeln("      name: '${c.name}',");
+    ..writeln("      name: '${_escapeSingleQuoted(c.name)}',");
   if (c.description != null) {
-    buf.writeln("      description: '${c.description}',");
+    buf.writeln(
+      "      description: '${_escapeSingleQuoted(c.description!)}',",
+    );
   }
 
   final theme = c.theme ??
@@ -385,6 +403,34 @@ void _writeChannel(final StringBuffer buf, final ChannelSetup c) {
       ChannelIconPreset.none => '',
     };
     buf.writeln('      defaultIcon: const Icon(Icons.$iconName),');
+  }
+  switch (c.actionsPreset) {
+    case ChannelActionsPreset.none:
+      break;
+    case ChannelActionsPreset.pin:
+      buf.writeln('      defaultActions: const [Pin()],');
+    case ChannelActionsPreset.snoozePresets:
+      buf
+        ..writeln('      defaultActions: const [')
+        ..writeln('        Snooze.presets([')
+        ..writeln('          Duration(seconds: 5),')
+        ..writeln('          Duration(minutes: 5),')
+        ..writeln('          Duration(minutes: 15),')
+        ..writeln('        ]),')
+        ..writeln('      ],');
+    case ChannelActionsPreset.acknowledge:
+      buf
+        ..writeln('      defaultActions: [')
+        ..writeln('        Button(')
+        ..writeln("          label: 'OK',")
+        ..writeln('          onPressed: () {},')
+        ..writeln('        ),')
+        ..writeln('      ],');
+    case ChannelActionsPreset.reply:
+      buf
+        ..writeln('      defaultActions: [')
+        ..writeln('        Reply(onSubmitted: (final text) {}),')
+        ..writeln('      ],');
   }
   // Only emit `enabled: false` — omitting it implies true (the default).
   if (!c.enabled) {

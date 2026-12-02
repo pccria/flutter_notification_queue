@@ -33,6 +33,16 @@ final class UpdateActionLabel extends StudioNotificationEvent {
   final String label;
 }
 
+final class UpdateActionEmphasis extends StudioNotificationEvent {
+  const UpdateActionEmphasis(this.emphasis);
+  final NotificationActionEmphasis emphasis;
+}
+
+final class UpdateDismissOnPressed extends StudioNotificationEvent {
+  const UpdateDismissOnPressed({required this.dismissOnPressed});
+  final bool dismissOnPressed;
+}
+
 final class UpdateDismissDuration extends StudioNotificationEvent {
   const UpdateDismissDuration(this.seconds);
   final int? seconds;
@@ -98,6 +108,7 @@ final class ResetDraft extends StudioNotificationEvent {
 /// What style of action to attach to the notification.
 enum NotificationActionStyle {
   none,
+  suppressed,
   button,
   pin,
   snooze,
@@ -113,6 +124,8 @@ class NotificationDraft {
     this.message = 'This notification was configured in NFQ Studio.',
     this.actionStyle = NotificationActionStyle.none,
     this.actionLabel = 'ACTION',
+    this.actionEmphasis = NotificationActionEmphasis.standard,
+    this.dismissOnPressed = true,
     this.dismissSeconds = 5,
     this.channelName = 'info',
     this.positionOverride,
@@ -130,6 +143,8 @@ class NotificationDraft {
   final String message;
   final NotificationActionStyle actionStyle;
   final String actionLabel;
+  final NotificationActionEmphasis actionEmphasis;
+  final bool dismissOnPressed;
   final int? dismissSeconds;
 
   /// Which channel to fire into.
@@ -172,6 +187,8 @@ class NotificationDraft {
     final String? message,
     final NotificationActionStyle? actionStyle,
     final String? actionLabel,
+    final NotificationActionEmphasis? actionEmphasis,
+    final bool? dismissOnPressed,
     final int? Function()? dismissSeconds,
     final String? channelName,
     final QueuePosition? Function()? positionOverride,
@@ -188,6 +205,8 @@ class NotificationDraft {
         message: message ?? this.message,
         actionStyle: actionStyle ?? this.actionStyle,
         actionLabel: actionLabel ?? this.actionLabel,
+        actionEmphasis: actionEmphasis ?? this.actionEmphasis,
+        dismissOnPressed: dismissOnPressed ?? this.dismissOnPressed,
         dismissSeconds:
             dismissSeconds != null ? dismissSeconds() : this.dismissSeconds,
         channelName: channelName ?? this.channelName,
@@ -233,6 +252,14 @@ class NotificationBloc
     on<UpdateActionLabel>(
       (final event, final emit) =>
           emit(state.copyWith(actionLabel: event.label)),
+    );
+    on<UpdateActionEmphasis>(
+      (final event, final emit) =>
+          emit(state.copyWith(actionEmphasis: event.emphasis)),
+    );
+    on<UpdateDismissOnPressed>(
+      (final event, final emit) =>
+          emit(state.copyWith(dismissOnPressed: event.dismissOnPressed)),
     );
     on<UpdateDismissDuration>(
       (final event, final emit) =>
@@ -295,10 +322,14 @@ class NotificationBloc
     switch (draft.actionStyle) {
       case NotificationActionStyle.none:
         break;
+      case NotificationActionStyle.suppressed:
+        actions = const [];
       case NotificationActionStyle.button:
         actions = [
           Button(
             label: draft.actionLabel,
+            emphasis: draft.actionEmphasis,
+            dismissOnPressed: draft.dismissOnPressed,
             onPressed: () => debugPrint('[NFQ Studio] Button tapped'),
           ),
         ];
@@ -310,13 +341,11 @@ class NotificationBloc
         ];
       case NotificationActionStyle.snoozePresets:
         actions = const [
-          Snooze(
-            presets: [
-              Duration(seconds: 5),
-              Duration(minutes: 5),
-              Duration(minutes: 15),
-            ],
-          ),
+          Snooze.presets([
+            Duration(seconds: 5),
+            Duration(minutes: 5),
+            Duration(minutes: 15),
+          ]),
         ];
       case NotificationActionStyle.reply:
         actions = [
@@ -331,13 +360,11 @@ class NotificationBloc
             onSubmitted: (final text) =>
                 debugPrint('[NFQ Studio] Reply submitted: $text'),
           ),
-          const Snooze(
-            presets: [
-              Duration(seconds: 5),
-              Duration(minutes: 5),
-              Duration(minutes: 15),
-            ],
-          ),
+          const Snooze.presets([
+            Duration(seconds: 5),
+            Duration(minutes: 5),
+            Duration(minutes: 15),
+          ]),
           const Pin(),
         ];
       case NotificationActionStyle.onTap:

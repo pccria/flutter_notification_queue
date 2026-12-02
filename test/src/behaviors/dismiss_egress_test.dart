@@ -1,5 +1,6 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_notification_queue/flutter_notification_queue.dart';
+import 'package:flutter_notification_queue/src/notification/interaction/widgets/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -54,11 +55,11 @@ void main() {
       });
     });
 
-    group('DismissEgressNatural', () {
-      const egress = DismissEgressNatural();
+    group('DismissEgressOutward', () {
+      const egress = DismissEgressOutward();
 
-      test('allows upward egress for top positions and rejects downward', () {
-        // topCenter
+      test('allows upward/downward egress for topCenter and bottomCenter', () {
+        // topCenter: up only
         expect(
           egress.allowsVector(const Offset(0, -50), QueuePosition.topCenter),
           isTrue,
@@ -67,25 +68,16 @@ void main() {
           egress.allowsVector(const Offset(0, 50), QueuePosition.topCenter),
           isFalse,
         );
-
-        // topLeft permits upward or leftward
         expect(
-          egress.allowsVector(const Offset(0, -50), QueuePosition.topLeft),
-          isTrue,
-        );
-        expect(
-          egress.allowsVector(const Offset(-50, 0), QueuePosition.topLeft),
-          isTrue,
-        );
-        expect(
-          egress.allowsVector(const Offset(50, 0), QueuePosition.topLeft),
+          egress.allowsVector(const Offset(-50, 0), QueuePosition.topCenter),
           isFalse,
         );
-      });
+        expect(
+          egress.allowsVector(const Offset(50, 0), QueuePosition.topCenter),
+          isFalse,
+        );
 
-      test('allows downward egress for bottom positions and rejects upward',
-          () {
-        // bottomCenter
+        // bottomCenter: down only
         expect(
           egress.allowsVector(const Offset(0, 50), QueuePosition.bottomCenter),
           isTrue,
@@ -94,23 +86,14 @@ void main() {
           egress.allowsVector(const Offset(0, -50), QueuePosition.bottomCenter),
           isFalse,
         );
-
-        // bottomRight permits downward or rightward
         expect(
-          egress.allowsVector(const Offset(0, 50), QueuePosition.bottomRight),
-          isTrue,
-        );
-        expect(
-          egress.allowsVector(const Offset(50, 0), QueuePosition.bottomRight),
-          isTrue,
-        );
-        expect(
-          egress.allowsVector(const Offset(-50, 0), QueuePosition.bottomRight),
+          egress.allowsVector(const Offset(-50, 0), QueuePosition.bottomCenter),
           isFalse,
         );
       });
 
-      test('allows outward egress for center-anchored queues', () {
+      test('allows outward horizontal egress for centerLeft and centerRight',
+          () {
         expect(
           egress.allowsVector(const Offset(-50, 0), QueuePosition.centerLeft),
           isTrue,
@@ -129,15 +112,21 @@ void main() {
           isFalse,
         );
       });
-    });
 
-    group('DismissEgressOutward', () {
-      const egress = DismissEgressOutward();
-
-      test('strictly permits swiping toward nearest screen edge', () {
-        // Left queues swipe left only
+      test(
+          'allows exiting toward either adjacent bezel on corners and rejects '
+          'inward diagonals', () {
+        // topLeft allows up, left, and up-left diagonal, blocks right/down/inward
+        expect(
+          egress.allowsVector(const Offset(0, -50), QueuePosition.topLeft),
+          isTrue,
+        );
         expect(
           egress.allowsVector(const Offset(-50, 0), QueuePosition.topLeft),
+          isTrue,
+        );
+        expect(
+          egress.allowsVector(const Offset(-50, -50), QueuePosition.topLeft),
           isTrue,
         );
         expect(
@@ -145,74 +134,65 @@ void main() {
           isFalse,
         );
         expect(
-          egress.allowsVector(const Offset(-50, 0), QueuePosition.centerLeft),
-          isTrue,
+          egress.allowsVector(const Offset(0, 50), QueuePosition.topLeft),
+          isFalse,
         );
         expect(
-          egress.allowsVector(const Offset(50, 0), QueuePosition.centerLeft),
+          egress.allowsVector(const Offset(-50, 40), QueuePosition.topLeft),
+          isFalse,
+        );
+        expect(
+          egress.allowsVector(const Offset(40, -50), QueuePosition.topLeft),
           isFalse,
         );
 
-        // Right queues swipe right only
+        // bottomRight allows down or right, blocks up or left
         expect(
-          egress.allowsVector(const Offset(50, 0), QueuePosition.topRight),
+          egress.allowsVector(const Offset(0, 50), QueuePosition.bottomRight),
           isTrue,
         );
         expect(
-          egress.allowsVector(const Offset(-50, 0), QueuePosition.topRight),
+          egress.allowsVector(const Offset(50, 0), QueuePosition.bottomRight),
+          isTrue,
+        );
+        expect(
+          egress.allowsVector(const Offset(-50, 0), QueuePosition.bottomRight),
           isFalse,
         );
-
-        // Center queues permit both
         expect(
-          egress.allowsVector(const Offset(-50, 0), QueuePosition.topCenter),
-          isTrue,
-        );
-        expect(
-          egress.allowsVector(const Offset(50, 0), QueuePosition.topCenter),
-          isTrue,
+          egress.allowsVector(const Offset(0, -50), QueuePosition.bottomRight),
+          isFalse,
         );
       });
-    });
 
-    group('DismissEgressCross', () {
-      const egress = DismissEgressCross();
-
-      test('permits horizontal swipe AND natural vertical exit', () {
-        // topCenter permits left, right, and up, but NOT down
+      test('enforces minimum vertical target floor of 120px before scaling',
+          () {
+        // 40% of max(80, 120) = 48px
         expect(
-          egress.allowsVector(const Offset(-50, 0), QueuePosition.topCenter),
-          isTrue,
+          egress.calculateProgress(
+            offset: const Offset(0, -24),
+            cardSize: cardSize,
+            position: QueuePosition.topCenter,
+          ),
+          closeTo(0.5, 0.01),
         );
         expect(
-          egress.allowsVector(const Offset(50, 0), QueuePosition.topCenter),
-          isTrue,
-        );
-        expect(
-          egress.allowsVector(const Offset(0, -50), QueuePosition.topCenter),
-          isTrue,
-        );
-        expect(
-          egress.allowsVector(const Offset(0, 50), QueuePosition.topCenter),
+          egress.isCommit(
+            offset: const Offset(0, -34),
+            velocity: Velocity.zero,
+            cardSize: cardSize,
+            position: QueuePosition.topCenter,
+          ),
           isFalse,
         );
-
-        // bottomCenter permits left, right, and down, but NOT up
         expect(
-          egress.allowsVector(const Offset(-50, 0), QueuePosition.bottomCenter),
+          egress.isCommit(
+            offset: const Offset(0, -49),
+            velocity: Velocity.zero,
+            cardSize: cardSize,
+            position: QueuePosition.topCenter,
+          ),
           isTrue,
-        );
-        expect(
-          egress.allowsVector(const Offset(50, 0), QueuePosition.bottomCenter),
-          isTrue,
-        );
-        expect(
-          egress.allowsVector(const Offset(0, 50), QueuePosition.bottomCenter),
-          isTrue,
-        );
-        expect(
-          egress.allowsVector(const Offset(0, -50), QueuePosition.bottomCenter),
-          isFalse,
         );
       });
     });
@@ -236,6 +216,20 @@ void main() {
           egress.allowsVector(Offset.zero, QueuePosition.topCenter),
           isFalse,
         );
+      });
+
+      test('progress is continuous across the 45-degree diagonal', () {
+        final belowDiag = egress.calculateProgress(
+          offset: const Offset(34, 33),
+          cardSize: cardSize,
+          position: QueuePosition.topRight,
+        );
+        final aboveDiag = egress.calculateProgress(
+          offset: const Offset(33, 34),
+          cardSize: cardSize,
+          position: QueuePosition.topRight,
+        );
+        expect((aboveDiag - belowDiag).abs(), lessThan(0.05));
       });
     });
 
@@ -359,6 +353,80 @@ void main() {
         const modernDismiss = Dismiss(egress: DismissEgressOutward());
         expect(modernDismiss.effectiveEgress, isA<DismissEgressOutward>());
       });
+    });
+
+    group('EgressFlightOverlay trajectory', () {
+      testWidgets(
+        'zero-velocity slow left threshold drag flies LEFT, not right',
+        (final tester) async {
+          var completed = false;
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Stack(
+                children: [
+                  EgressFlightOverlay(
+                    startOffset: const Offset(200, 100),
+                    velocity: Velocity.zero,
+                    relativeDisplacement: const Offset(-160, 0),
+                    cardSize: cardSize,
+                    position: QueuePosition.topCenter,
+                    behavior: const Dismiss(),
+                    onComplete: () => completed = true,
+                    child: const SizedBox(
+                      width: 300,
+                      height: 80,
+                      child: Text('FLIGHT_LEFT'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+
+          await tester.pump(const Duration(milliseconds: 80));
+          final midPos = tester.getTopLeft(find.text('FLIGHT_LEFT'));
+          expect(midPos.dx, lessThan(200));
+
+          await tester.pumpAndSettle();
+          expect(completed, isTrue);
+        },
+      );
+
+      testWidgets(
+        'zero-velocity slow upward outward drag on topCenter flies UP',
+        (final tester) async {
+          var completed = false;
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Stack(
+                children: [
+                  EgressFlightOverlay(
+                    startOffset: const Offset(200, 100),
+                    velocity: Velocity.zero,
+                    relativeDisplacement: const Offset(0, -60),
+                    cardSize: cardSize,
+                    position: QueuePosition.topCenter,
+                    behavior: const Dismiss(egress: DismissEgress.outward()),
+                    onComplete: () => completed = true,
+                    child: const SizedBox(
+                      width: 300,
+                      height: 80,
+                      child: Text('FLIGHT_UP'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+
+          await tester.pump(const Duration(milliseconds: 80));
+          final midPos = tester.getTopLeft(find.text('FLIGHT_UP'));
+          expect(midPos.dy, lessThan(100));
+
+          await tester.pumpAndSettle();
+          expect(completed, isTrue);
+        },
+      );
     });
   });
 }

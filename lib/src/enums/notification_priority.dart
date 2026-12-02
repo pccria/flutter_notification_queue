@@ -20,8 +20,15 @@ enum NotificationPriority {
   /// failures).
   critical;
 
+  /// Whether this priority ranks strictly lower than [other].
   bool operator <(final NotificationPriority other) => index < other.index;
+
+  /// Whether this priority ranks lower than or equal to [other].
   bool operator <=(final NotificationPriority other) => index <= other.index;
+
+  /// Whether this priority ranks strictly higher than [other].
   bool operator >(final NotificationPriority other) => index > other.index;
+
+  /// Whether this priority ranks higher than or equal to [other].
   bool operator >=(final NotificationPriority other) => index >= other.index;
 }

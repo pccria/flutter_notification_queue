@@ -12,6 +12,7 @@ class EgressFlightOverlay extends StatefulWidget {
     required this.behavior,
     required this.child,
     required this.onComplete,
+    this.relativeDisplacement = Offset.zero,
     super.key,
   });
 
@@ -20,6 +21,10 @@ class EgressFlightOverlay extends StatefulWidget {
 
   /// The release velocity vector of the gesture.
   final Velocity velocity;
+
+  /// The net damped drag displacement at release, used as fallback direction
+  /// when release velocity is negligible.
+  final Offset relativeDisplacement;
 
   /// The physical dimensions of the card.
   final Size cardSize;
@@ -56,10 +61,31 @@ class _EgressFlightOverlayState extends State<EgressFlightOverlay>
     final vel = widget.velocity.pixelsPerSecond;
     final cardW = widget.cardSize.width > 0 ? widget.cardSize.width : 320.0;
     final cardH = widget.cardSize.height > 0 ? widget.cardSize.height : 80.0;
+    final egress = widget.behavior.effectiveEgress;
+
+    // Resolve trajectory vector: prefer fast allowed fling velocity,
+    // otherwise fall back to damped drag displacement (avoiding 0 >= 0
+    // biasing toward right).
+    final Offset trajectory = (vel.distance >= widget.behavior.escapeVelocity &&
+            egress.allowsVector(vel, widget.position))
+        ? vel
+        : (widget.relativeDisplacement.distanceSquared > 0
+            ? widget.relativeDisplacement
+            : egress.applyViscousDamping(vel, widget.position));
 
     // Determine primary exit direction
-    final bool isHorizontal = vel.dx.abs() >= vel.dy.abs();
-    final bool exitPositive = isHorizontal ? vel.dx >= 0 : vel.dy >= 0;
+    final bool isHorizontal = trajectory.dx.abs() >= trajectory.dy.abs();
+    final bool exitPositive = isHorizontal
+        ? trajectory.dx > 0 ||
+            (trajectory.dx == 0 &&
+                switch (widget.position) {
+                  QueuePosition.topRight ||
+                  QueuePosition.centerRight ||
+                  QueuePosition.bottomRight =>
+                    true,
+                  _ => false,
+                })
+        : trajectory.dy >= 0;
 
     // Approximate screen bounds
     final flutterView = WidgetsBinding.instance.platformDispatcher.views.first;

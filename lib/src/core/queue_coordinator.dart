@@ -332,10 +332,17 @@ class QueueCoordinator implements NotificationScopeState, QueueRelocationHost {
       key!.currentState!.enqueue(entry);
       bringToFront(targetPosition);
     } else {
-      // Widget is not alive. Schedule startup.
-      _initializationQueue
-          .putIfAbsent(notificationQueue.position, () => [])
-          .add(entry);
+      // Widget is not alive. Schedule startup (replace same-ID entry cleanly).
+      final initList = _initializationQueue.putIfAbsent(
+        notificationQueue.position,
+        () => [],
+      );
+      final existingIdx = initList.indexWhere((final e) => e.id == id);
+      if (existingIdx != -1) {
+        initList[existingIdx] = entry;
+      } else {
+        initList.add(entry);
+      }
       _mountQueue(notificationQueue);
     }
   }
@@ -1070,20 +1077,7 @@ class QueueCoordinator implements NotificationScopeState, QueueRelocationHost {
     return false;
   }
 
-  // ── Misc Actions ─────────────────────────────────────────────────────────
-
-  /// Triggers a developer-defined custom action on [notification].
-  void triggerCustomAction(
-    final NotificationWidget notification,
-    final String actionName,
-  ) {
-    _eventController.add(
-      NotificationCustomActionTriggered(
-        notification: notification,
-        actionName: actionName,
-      ),
-    );
-  }
+  // ── Overlay Management ───────────────────────────────────────────────────
 
   @override
   void bringToFront(final QueuePosition position) {
@@ -1129,6 +1123,18 @@ class QueueCoordinator implements NotificationScopeState, QueueRelocationHost {
     for (final key in _widgetStateKeys.values) {
       final state = key.currentState;
       if (state != null && state.hasFocusedNotification) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Whether a focused notification card has an active inline action or menu
+  /// that should handle `Escape` locally.
+  bool get isFocusedNotificationInteracting {
+    for (final key in _widgetStateKeys.values) {
+      final state = key.currentState;
+      if (state != null && state.hasFocusedInteractiveNotification) {
         return true;
       }
     }

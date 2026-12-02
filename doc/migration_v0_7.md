@@ -29,7 +29,7 @@ paradigm**:
 
 | Change | Type | Impact & Action Required |
 |---|---|---|
-| **`DismissEgress` Hierarchy** | 🟢 New Feature | Sealed class hierarchy (`horizontal`, `natural`, `outward`, `cross`, `any`) defining allowable exit trajectories. |
+| **`DismissEgress` Hierarchy** | 🟢 Simplified (`v0.8.0`) | Sealed class hierarchy (`horizontal`, `outward`, `any`) defining allowable exit trajectories. |
 | **Dual-Threshold Commitment** | 🟢 New Feature | `dismissThreshold` (displacement fraction) and `escapeVelocity` (ballistic flick velocity in dp/s). |
 | **Sensory Feedback & Underlay** | 🟢 New Feature | `enableTilt`, `showUnderlay`, `dismissColor`, and `dismissIcon` on `Dismiss`. |
 | **Inertial Momentum Flight** | 🟢 New Feature | Committed cards coast off-screen via `EgressFlightOverlay` at finger velocity while stack collapses. |
@@ -92,7 +92,7 @@ After (v0.7.x+):
 NotificationQueue(
   position: QueuePosition.topRight,
   dragBehavior: const Dismiss(
-    egress: DismissEgress.natural(),
+    egress: DismissEgress.outward(),
   ),
 );
 ```
@@ -101,14 +101,12 @@ NotificationQueue(
 
 ## 2. Egress Strategy Reference
 
-The `DismissEgress` sealed hierarchy provides five directional policies:
+The `DismissEgress` sealed hierarchy provides three orthogonal directional policies:
 
 | Strategy | Allowable Directions | Ideal Use Case |
 |---|---|---|
 | `DismissEgress.horizontal({allowLeft, allowRight})` | Horizontal swipe left or right. | Standard toast notifications, alerts, and bottom bars. |
-| `DismissEgress.natural()` | Outward away from screen center based on queue anchor. | Corner queues (`topRight`, `topLeft`, `bottomRight`, `bottomLeft`). |
-| `DismissEgress.outward()` | Toward the closest screen boundary (horizontal or vertical). | Perimeter and edge-pinned queues. |
-| `DismissEgress.cross()` | Inward across the screen toward the viewport center. | Specialized workflows where inward swiping archives or dismisses. |
+| `DismissEgress.outward()` | Outward toward the display edge(s) adjacent to the queue anchor (`topCenter` up, `bottomCenter` down, corners adjacent bezels, side centers outward). | Edge-hugging and corner queues. |
 | `DismissEgress.any()` | Omni-directional 360° swipe in any vector. | Freeform, floating, or non-anchored notification decks. |
 
 ---
@@ -121,7 +119,7 @@ The `DismissEgress` sealed hierarchy provides five directional policies:
 NotificationQueue(
   position: QueuePosition.topRight,
   dragBehavior: const Dismiss(
-    egress: DismissEgress.natural(),
+    egress: DismissEgress.outward(),
     dismissThreshold: 0.35,      // 35% card displacement commits dismissal
     escapeVelocity: 550.0,       // Rapid flick (>= 550 dp/s) commits dismissal
     enableTilt: true,            // Organic card tilt during drag
