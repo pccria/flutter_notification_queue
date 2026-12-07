@@ -189,7 +189,7 @@ class NotificationController {
   }
 
   /// The current version of the flutter_notification_queue package.
-  static const String version = '0.8.0';
+  static const String version = '0.8.1';
 
   /// The configuration manager for this controller instance.
   @internal
@@ -241,9 +241,13 @@ class NotificationController {
   /// receive events from the scope once it does mount, without re-subscribing.
   Stream<NotificationEvent> get events => _proxyController.stream;
 
-  /// Dynamically updates queue and channel configuration for this controller
-  /// without re-instantiating the controller or interrupting active UI card
-  /// lifecycle.
+  /// Updates queue, channel, and history configuration for **subsequent**
+  /// [show] calls and **newly mounted** queues without re-instantiating the
+  /// controller.
+  ///
+  /// Existing active cards and already-mounted queues retain the configuration
+  /// resolved when they were enqueued/mounted. Live convergence across mounted
+  /// widgets is tracked for `v0.9.0`.
   void reconfigure({
     final Set<NotificationQueue>? queues,
     final Set<NotificationChannel>? channels,

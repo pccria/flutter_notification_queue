@@ -221,11 +221,14 @@ testWidgets('Alt+N transfers focus to notification and Delete dismisses it', (te
 - [x] **Phase 3**: Wrap `NotificationWidget` and `QueueGroupWidget` in structured `Semantics` and `FocusNode` widgets.
 - [x] **Phase 4**: Implement `Alt + N` focus handoff shortcut and `FocusTraversalGroup` management.
 - [x] **Phase 5**: Add automated unit & widget accessibility test suite in `test/src/a11y/`.
-- [x] **Phase 6 (`v0.8.0`)**: Mirror `Reply` (inline composer) and `Snooze.presets` into `Semantics.customSemanticsActions` and default context menus alongside `Pin.onPressed` callbacks, scope `Escape` inside inline controls, and enable long-press touch context menu access when `longPressDragBehavior` resolves to `Disabled`.
+- [x] **Phase 6 (`v0.8.0`–`v0.8.1`)**: Mirror `Reply` (inline composer),
+  custom `Pin` (`label`, `unpinLabel`, `icon`, `onPressed`), and
+  `Snooze.presets` into `Semantics.customSemanticsActions` and default context
+  menus; focus the first preset duration chip directly on open (`M-04`);
+  scope `Escape` inside inline controls; enable non-mouse long-press touch
+  context menu access when `longPressDragBehavior` resolves to `Disabled`
+  (`M-01`, `M-05`); estimate RTL text direction in `QueueA11yAnnouncer`; and
+  expose tooltips on card header expand/close buttons.
 
-### Planned Accessibility & Action Maturation (`v0.8.x`)
-Tracked in [`doc/roadmap.md`](../roadmap.md) (`M-01`, `M-02`, `M-04`, `M-05`):
-- Mirror custom `Pin(label, unpinLabel, icon)` overrides into `Semantics` and context menus (`M-01`).
-- Replace hardcoded `'Notification: ...'`, `'Dismiss'`, `'Expand'`/`'Collapse'`, `'Pin'`/`'Unpin'`, `'Snooze'`, `'Copy Message'`, and `'Cancel'` literals with a centralized localization surface (`M-02`).
-- Focus the first duration chip directly inside `_InlineSnoozePicker` on open while keeping `Escape` handled by an ancestor `CallbackShortcuts` (`M-04`).
-- Review whether `InkWell.onLongPress` context-menu opening (when `longPressDragBehavior` is `Disabled`) should remain available to all pointers or filter by `PointerDeviceKind` (`M-05`).
+*(Centralized Flutter-native localization — `M-02` / `L-01` — is deferred to
+`v0.9.0`; see [ADR-002](../adr/002_flutter_native_localization.md).)*

@@ -188,13 +188,14 @@ dismissal (`Dismiss`) and spatial dragging (`Reorder` / `Relocate`).
 ### 5.2. Card Actions, Context Menu & Touch Parity
 Retention and action triggers live in non-colliding card and controller surfaces:
 1. **Desktop & Touch Context Menu**:
-   Secondary-click, `Shift + F10` / Menu key, and touch long-press (enabled
-   automatically when `longPressDragBehavior` resolves to `Disabled`) open the
-   card context menu, mirroring `Pin`/`Unpin` (with `Pin.onPressed`), `Snooze`
-   (including preset duration entries), `Button`, and `Reply` (which opens the
-   inline reply composer). When a `longPressDragBehavior` (`Reorder`,
-   `Relocate`, `ReorderAndRelocate`, `Dismiss`) is active, long-press remains
-   reserved for the drag recognizer.
+   Secondary-click, `Shift + F10` / Menu key, and non-mouse (touch/stylus)
+   long-press (enabled automatically when `longPressDragBehavior` resolves to
+   `Disabled`) open the card context menu, mirroring `Pin` (including custom
+   `label`/`unpinLabel`/`icon` and `onPressed`), `Snooze` (including preset
+   duration entries), `Button`, and `Reply` (which opens the inline reply
+   composer). When a `longPressDragBehavior` (`Reorder`, `Relocate`,
+   `ReorderAndRelocate`, `Dismiss`) is active, long-press remains reserved for
+   the drag recognizer; primary mouse holds do not trigger the menu.
 2. **Programmatic Controller & Shortcuts**:
    `controller.pinById()`, `controller.snoozeById()`, plus keyboard shortcuts
    (`P` toggles pin and triggers `Pin.onPressed`; `S` snoozes or opens inline

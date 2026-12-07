@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.8.1] - 2026-12-08
+
+### Action Maturation, Accessibility & Hardening
+- **Custom `Pin` Context-Menu & `Semantics` Parity (`M-01`)**: Built-in context menu pin entry and `Semantics.customSemanticsActions` now mirror `Pin.label`, `Pin.unpinLabel`, and `Pin.icon` when configured instead of rendering hardcoded defaults.
+- **Channel `FocusNode` Guard & Inline Draft Preservation (`M-03`)**: Guarded `NotificationAction.focusNode` against concurrent multi-card attachment (e.g. via `NotificationChannel.defaultActions`), falling back safely to internal button nodes, and matched inline `Reply` / `Snooze.presets` structurally across `controller.update(...)` rebuilds so active reply drafts remain intact.
+- **Direct First-Chip Focus in `Snooze.presets` (`M-04`)**: Moved focus straight onto the first duration chip when opening `_InlineSnoozePicker` while preserving `Escape` cancellation on the ancestor shortcut scope.
+- **Non-Mouse Long-Press Filtering & Density Docs (`M-05`)**: Scoped long-press context menu triggering (when `longPressDragBehavior` is `Disabled`) to non-mouse pointers (touch/stylus) so mouse holds do not pop up secondary menus, and documented recommended action (`1–3`) and preset (`2–4`) counts.
+- **RTL Announcer Direction & Header Tooltips (`M-06`)**: `QueueA11yAnnouncer` now estimates text direction via `Utils.estimateDirectionOfText(...)` instead of hardcoding `TextDirection.ltr`, and `NotificationCardHeader` adds tooltips (`Expand` / `Collapse`, `Dismiss`) to its icon buttons.
+- **Documentation & ADRs**: Documented current `NotificationController.reconfigure(...)` mount-time boundaries honestly and published `doc/adr/` covering declarative `NotificationScope` + live convergence (`ADR-001`), Flutter-native localization (`ADR-002`, deferring `M-02` to `v0.9.0`), and `logd` logging modernization (`ADR-003`).
+
 ## [0.8.0] - 2026-12-03
 
 ### Architecture Modularization & Clean Code

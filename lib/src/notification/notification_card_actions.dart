@@ -52,18 +52,129 @@ class NotificationCardActions extends StatefulWidget {
 }
 
 class _NotificationCardActionsState extends State<NotificationCardActions> {
+  static final Logger _logger = Logger.get('fnq.NotificationActions');
+  static final Map<FocusNode, _NotificationCardActionsState>
+      _activeFocusOwners = {};
+
+  final Set<FocusNode> _claimedFocusNodes = <FocusNode>{};
+  final Set<FocusNode> _warnedFocusNodes = <FocusNode>{};
   NotificationAction? _activeInlineAction;
   int _inlineSession = 0;
 
   @override
   void didUpdateWidget(covariant final NotificationCardActions oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_activeInlineAction != null &&
-        !widget.actions.contains(_activeInlineAction)) {
-      _activeInlineAction = null;
-      _inlineSession++;
-      widget.onInlineActiveChanged?.call(active: false);
+    _releaseStaleFocusNodes();
+    final active = _activeInlineAction;
+    if (active == null || widget.actions.contains(active)) {
+      return;
     }
+    final replacement = _findMatchingInlineAction(
+      active,
+      oldWidget.actions,
+      widget.actions,
+    );
+    if (replacement != null) {
+      // Preserve the mounted inline widget key and typed draft across
+      // controller.update(...) rebuilds that reconstruct NotificationActions.
+      _activeInlineAction = replacement;
+      return;
+    }
+    _activeInlineAction = null;
+    _inlineSession++;
+    widget.onInlineActiveChanged?.call(active: false);
+  }
+
+  @override
+  void dispose() {
+    _releaseAllFocusNodes();
+    super.dispose();
+  }
+
+  void _releaseStaleFocusNodes() {
+    final currentNodes = widget.actions.map((final a) => a.focusNode).toSet();
+    final stale = _claimedFocusNodes
+        .where((final n) => !currentNodes.contains(n))
+        .toList();
+    for (final node in stale) {
+      if (_activeFocusOwners[node] == this) {
+        _activeFocusOwners.remove(node);
+      }
+      _claimedFocusNodes.remove(node);
+      _warnedFocusNodes.remove(node);
+    }
+  }
+
+  void _releaseAllFocusNodes() {
+    for (final node in _claimedFocusNodes) {
+      if (_activeFocusOwners[node] == this) {
+        _activeFocusOwners.remove(node);
+      }
+    }
+    _claimedFocusNodes.clear();
+    _warnedFocusNodes.clear();
+  }
+
+  FocusNode? _resolveActionFocusNode(
+    final FocusNode? node,
+    final Set<FocusNode> seenThisBuild,
+  ) {
+    if (node == null) {
+      return null;
+    }
+    final alreadySeenInCard = !seenThisBuild.add(node);
+    final owner = _activeFocusOwners[node];
+    final ownedElsewhere = owner != null && owner != this && owner.mounted;
+    if (alreadySeenInCard || ownedElsewhere) {
+      if (_warnedFocusNodes.add(node)) {
+        _logger.warning(
+          'NotificationAction.focusNode is already attached to another '
+          'active action control; falling back to an internal FocusNode. '
+          'Avoid setting a shared FocusNode on '
+          'NotificationChannel.defaultActions when multiple cards can '
+          'render concurrently.',
+        );
+      }
+      return null;
+    }
+    _activeFocusOwners[node] = this;
+    _claimedFocusNodes.add(node);
+    return node;
+  }
+
+  static bool _isInlineCompatible(
+    final NotificationAction a,
+    final NotificationAction b,
+  ) =>
+      switch ((a, b)) {
+        (final Reply left, final Reply right) => left.label == right.label,
+        (final Snooze left, final Snooze right) => left.presets.isNotEmpty &&
+            right.presets.isNotEmpty &&
+            left.label == right.label,
+        _ => false,
+      };
+
+  static NotificationAction? _findMatchingInlineAction(
+    final NotificationAction active,
+    final List<NotificationAction> previousActions,
+    final List<NotificationAction> nextActions,
+  ) {
+    var ordinal = 0;
+    for (final action in previousActions) {
+      if (identical(action, active)) {
+        break;
+      }
+      if (_isInlineCompatible(active, action)) {
+        ordinal++;
+      }
+    }
+    final candidates = nextActions
+        .where((final next) => _isInlineCompatible(active, next))
+        .toList();
+    if (candidates.isEmpty) {
+      return null;
+    }
+    return ordinal < candidates.length ? candidates[ordinal] : candidates.first;
   }
 
   void _enterInline(final NotificationAction action) {
@@ -138,23 +249,27 @@ class _NotificationCardActionsState extends State<NotificationCardActions> {
     );
   }
 
-  Widget _buildActionRow(final BuildContext context) => Container(
-        key: ValueKey<String>('actions_row_$_inlineSession'),
-        alignment: AlignmentDirectional.centerEnd,
-        child: Wrap(
-          alignment: WrapAlignment.end,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6,
-          runSpacing: 4,
-          children: widget.actions
-              .map((final a) => _buildActionButton(context, a))
-              .toList(),
-        ),
-      );
+  Widget _buildActionRow(final BuildContext context) {
+    final seenThisBuild = <FocusNode>{};
+    return Container(
+      key: ValueKey<String>('actions_row_$_inlineSession'),
+      alignment: AlignmentDirectional.centerEnd,
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 6,
+        runSpacing: 4,
+        children: widget.actions
+            .map((final a) => _buildActionButton(context, a, seenThisBuild))
+            .toList(),
+      ),
+    );
+  }
 
   Widget _buildActionButton(
     final BuildContext context,
     final NotificationAction action,
+    final Set<FocusNode> seenThisBuild,
   ) {
     final colorScheme = Theme.of(context).colorScheme;
     final Color effectiveColor = switch (action.emphasis) {
@@ -239,7 +354,7 @@ class _NotificationCardActionsState extends State<NotificationCardActions> {
     };
 
     return TextButton(
-      focusNode: action.focusNode,
+      focusNode: _resolveActionFocusNode(action.focusNode, seenThisBuild),
       style: ButtonStyle(
         backgroundColor:
             fillColor != null ? WidgetStatePropertyAll(fillColor) : null,
@@ -301,23 +416,29 @@ class _InlineSnoozePicker extends StatefulWidget {
 }
 
 class _InlineSnoozePickerState extends State<_InlineSnoozePicker> {
-  final FocusNode _focusNode =
-      FocusNode(debugLabel: 'NotificationSnoozePicker');
+  final FocusNode _firstPresetFocusNode =
+      FocusNode(debugLabel: 'NotificationSnoozeFirstPreset');
+  final FocusNode _cancelFocusNode =
+      FocusNode(debugLabel: 'NotificationSnoozeCancel');
   bool _completed = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((final _) {
-      if (mounted && !_completed && _focusNode.canRequestFocus) {
-        _focusNode.requestFocus();
+      final targetNode = widget.snooze.presets.isNotEmpty
+          ? _firstPresetFocusNode
+          : _cancelFocusNode;
+      if (mounted && !_completed && targetNode.canRequestFocus) {
+        targetNode.requestFocus();
       }
     });
   }
 
   @override
   void dispose() {
-    _focusNode.dispose();
+    _firstPresetFocusNode.dispose();
+    _cancelFocusNode.dispose();
     super.dispose();
   }
 
@@ -351,52 +472,53 @@ class _InlineSnoozePickerState extends State<_InlineSnoozePicker> {
         bindings: <ShortcutActivator, VoidCallback>{
           const SingleActivator(LogicalKeyboardKey.escape): _cancel,
         },
-        child: Focus(
-          focusNode: _focusNode,
-          child: Container(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Wrap(
-              alignment: WrapAlignment.end,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 4,
-              runSpacing: 4,
-              children: [
-                for (final preset in widget.snooze.presets)
-                  TextButton(
-                    style: ButtonStyle(
-                      backgroundColor: WidgetStatePropertyAll(
-                        widget.foregroundColor.withValues(alpha: 0.12),
-                      ),
-                      padding: const WidgetStatePropertyAll(
-                        EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      ),
-                      visualDensity: VisualDensity.compact,
-                      minimumSize: const WidgetStatePropertyAll(Size(0, 28)),
-                      shape: WidgetStatePropertyAll(
-                        RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
+        child: Container(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (var i = 0; i < widget.snooze.presets.length; i++)
+                TextButton(
+                  focusNode: i == 0 ? _firstPresetFocusNode : null,
+                  style: ButtonStyle(
+                    backgroundColor: WidgetStatePropertyAll(
+                      widget.foregroundColor.withValues(alpha: 0.12),
                     ),
-                    onPressed: () => _select(preset),
-                    child: Text(
-                      _NotificationCardActionsState._formatDuration(preset),
-                      style: textStyle,
+                    padding: const WidgetStatePropertyAll(
+                      EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    minimumSize: const WidgetStatePropertyAll(Size(0, 28)),
+                    shape: WidgetStatePropertyAll(
+                      RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4),
+                      ),
                     ),
                   ),
-                IconButton(
-                  tooltip: 'Cancel',
-                  padding: EdgeInsets.zero,
-                  constraints:
-                      const BoxConstraints.tightFor(width: 28, height: 28),
-                  visualDensity: VisualDensity.compact,
-                  iconSize: 16,
-                  color: widget.foregroundColor.withValues(alpha: 0.75),
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: _cancel,
+                  onPressed: () => _select(widget.snooze.presets[i]),
+                  child: Text(
+                    _NotificationCardActionsState._formatDuration(
+                      widget.snooze.presets[i],
+                    ),
+                    style: textStyle,
+                  ),
                 ),
-              ],
-            ),
+              IconButton(
+                focusNode: _cancelFocusNode,
+                tooltip: 'Cancel',
+                padding: EdgeInsets.zero,
+                constraints:
+                    const BoxConstraints.tightFor(width: 28, height: 28),
+                visualDensity: VisualDensity.compact,
+                iconSize: 16,
+                color: widget.foregroundColor.withValues(alpha: 0.75),
+                icon: const Icon(Icons.close_rounded),
+                onPressed: _cancel,
+              ),
+            ],
           ),
         ),
       ),

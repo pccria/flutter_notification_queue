@@ -301,7 +301,9 @@ class NotificationChannel {
   /// Default actions inherited by notifications routed through this channel
   /// when [AppNotification.actions] is `null`.
   ///
-  /// Notifications can pass `const []` to suppress channel defaults.
+  /// Notifications can pass `const []` to suppress channel defaults. Avoid
+  /// attaching shared `FocusNode` instances to channel-wide defaults if
+  /// multiple notifications on this channel can display concurrently.
   final List<NotificationAction> defaultActions;
 
   /// Creates a copy of this [NotificationChannel] with the given fields

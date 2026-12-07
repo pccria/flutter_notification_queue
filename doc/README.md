@@ -27,6 +27,12 @@ specifications.
   core/multi_window_and_tenancy.md):
   Authoritative specification of 1:1 multi-tenancy, Flutter windowing models,
   and the evolutionary roadmap to 1:N multi-view coordination.
+- [**Architecture Decision Records (ADRs)**](adr/README.md):
+  Durable records covering [ADR-001 (Declarative Scope & Live Convergence)](
+  adr/001_declarative_scope_and_live_convergence.md), [ADR-002 (Flutter-Native
+  Localization)](adr/002_flutter_native_localization.md), and [ADR-003 (Logging
+  Decoupling & `logd` Modernization)](
+  adr/003_logging_architecture_and_logd_modernization.md).
 
 ---
 

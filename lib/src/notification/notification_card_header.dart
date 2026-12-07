@@ -102,6 +102,7 @@ class NotificationCardHeader extends StatelessWidget {
         child: IconButton(
           alignment: AlignmentGeometry.center,
           padding: EdgeInsets.zero,
+          tooltip: isExpanded ? 'Collapse' : 'Expand',
           icon: Icon(
             isExpanded ? expandLessIcon : expandMoreIcon,
             color: foregroundColor,
@@ -144,6 +145,7 @@ class NotificationCardHeader extends StatelessWidget {
                 child: IconButton(
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
+                  tooltip: 'Dismiss',
                   onPressed: onDismiss,
                   iconSize: 18,
                   icon: Icon(

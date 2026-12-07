@@ -24,6 +24,7 @@ final controller = NotificationController(
   channels: {...},
   strictChannelLookup: false,
   maxHistoryEntries: 100,
+  a11yOptions: const NotificationA11yOptions(),
   logLevel: LogLevel.info,
 );
 ```
@@ -176,11 +177,16 @@ Semantic category definitions for notifications.
   `null`.
 
 #### Sealed Card Actions (`NotificationAction`)
+Recommended footer cardinality is **1–3** actions per card (**2–4** presets for
+`Snooze.presets`). Avoid attaching shared `FocusNode` instances to
+`NotificationChannel.defaultActions`; concurrent cards automatically fall back
+to internal focus nodes when an external `FocusNode` is already attached.
 - `Button({required label, required onPressed, dismissOnPressed = true, emphasis, icon, focusNode})`:
   Executes `onPressed` (and auto-dismisses when `dismissOnPressed` is `true`).
 - `Pin({label, unpinLabel, onPressed, emphasis, icon, focusNode})`:
   Toggles pinned retention in-place and invokes optional `onPressed` (mirrored
-  across footer, context menu pin toggle, `Semantics`, and `P` shortcut).
+  across footer, custom-labeled context menu toggle, `Semantics`, and `P`
+  shortcut).
 - `Snooze({duration, onSnoozed, label, emphasis, icon, focusNode})`:
   Snoozes immediately for fixed `duration` (or notification/channel fallback
   when `null`).

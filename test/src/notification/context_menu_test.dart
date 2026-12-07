@@ -1023,7 +1023,7 @@ void main() {
         expect(find.text('Copy Message'), findsOneWidget);
 
         // Dismiss menu cleanly.
-        await tester.tap(find.text('App Content'));
+        await tester.tapAt(const Offset(10, 10));
         await tester.pumpAndSettle();
         expect(find.text('Copy Message'), findsNothing);
 
@@ -1031,6 +1031,91 @@ void main() {
         await tester.longPress(find.text('Drag Only Card'));
         await tester.pumpAndSettle();
         expect(find.text('Copy Message'), findsNothing);
+
+        // Mouse long-press even with Disabled drag does NOT open context menu
+        // (mouse uses secondary click).
+        final mouseGesture = await tester.startGesture(
+          tester.getCenter(find.text('Touch Menu Card')),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump(const Duration(milliseconds: 700));
+        await mouseGesture.up();
+        await tester.pumpAndSettle();
+        expect(find.text('Copy Message'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'custom Pin label, unpinLabel, and icon mirror to context menu and '
+      'Semantics',
+      (final tester) async {
+        final controller = NotificationController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: NotificationScope(
+                controller: controller,
+                child: const Center(child: Text('App Content')),
+              ),
+            ),
+          ),
+        );
+
+        controller.show(
+          const AppNotification(
+            id: 'custom-pin-menu',
+            message: 'Bookmarkable alert',
+            permanent: true,
+            actions: [
+              Pin(
+                label: 'Bookmark',
+                unpinLabel: 'Unbookmark',
+                icon: Icon(Icons.bookmark_border),
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        Semantics getCardSemantics() => tester.widget<Semantics>(
+              find.byWidgetPredicate(
+                (final w) =>
+                    w is Semantics &&
+                    (w.properties.label?.contains('Bookmarkable alert') ??
+                        false),
+              ),
+            );
+
+        expect(
+          getCardSemantics().properties.customSemanticsActions!.keys,
+          contains(const CustomSemanticsAction(label: 'Bookmark')),
+        );
+
+        await tester.tap(
+          find.text('Bookmarkable alert'),
+          buttons: kSecondaryMouseButton,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Bookmark'), findsNWidgets(2));
+        expect(find.byIcon(Icons.bookmark_border), findsNWidgets(2));
+
+        await tester.tap(find.text('Bookmark').last);
+        await tester.pumpAndSettle();
+
+        expect(
+          getCardSemantics().properties.customSemanticsActions!.keys,
+          contains(const CustomSemanticsAction(label: 'Unbookmark')),
+        );
+
+        await tester.tap(
+          find.text('Bookmarkable alert'),
+          buttons: kSecondaryMouseButton,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Unbookmark'), findsNWidgets(2));
       },
     );
   });

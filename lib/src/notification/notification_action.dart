@@ -14,6 +14,9 @@ enum NotificationActionEmphasis {
 
 /// Sealed base class for interactive actions attached to a notification card.
 ///
+/// Recommended card footer density: keep cards to **1–3** actions for compact
+/// wrapping without excessive vertical expansion.
+///
 /// Subtypes:
 /// - [Button] — executes a callback when pressed.
 /// - [Pin] — toggles pinned retention in-place (`Pin` ↔ `Unpin`).
@@ -41,6 +44,11 @@ sealed class NotificationAction {
   final NotificationActionEmphasis emphasis;
 
   /// Optional [FocusNode] for keyboard focus traversal.
+  ///
+  /// Avoid assigning a non-null [FocusNode] inside shared
+  /// `NotificationChannel.defaultActions`: a [FocusNode] can only attach to one
+  /// mounted control at a time, so concurrent cards fall back to an internal
+  /// node if an instance is already in use.
   final FocusNode? focusNode;
 }
 
@@ -115,6 +123,8 @@ final class Snooze extends NotificationAction {
   ///
   /// Tapping replaces the footer action row inline with preset duration chips
   /// and pauses the dismiss timer until a duration is selected or cancelled.
+  /// Recommended cardinality is **2–4** presets so chips fit cleanly inside
+  /// the footer and default context menu.
   const Snooze.presets(
     this.presets, {
     this.onSnoozed,

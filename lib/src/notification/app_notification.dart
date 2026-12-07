@@ -136,6 +136,8 @@ class AppNotification {
   ///
   /// When `null` (default), inherits [NotificationChannel.defaultActions].
   /// Pass `const []` to suppress channel defaults for this notification.
+  /// Recommended cardinality is **1–3** actions per card so footer controls
+  /// fit without multi-row wrapping or overly tall context menus.
   final List<NotificationAction>? actions;
 
   /// Optional builder for a custom context menu (right-click / Shift+F10).

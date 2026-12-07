@@ -584,6 +584,7 @@ class NotificationWidgetState extends State<NotificationWidget>
   VoidCallback? _dismissContextMenu;
   TapDownDetails? _lastSecondaryTapDown;
   Offset? _lastTapDownPosition;
+  PointerDeviceKind? _lastPointerDownKind;
   final GlobalKey<_NotificationCardActionsState> _actionsKey =
       GlobalKey<_NotificationCardActionsState>();
   static final Timer _dummyTimer = Timer(Duration.zero, () {});
@@ -1476,47 +1477,43 @@ class NotificationWidgetState extends State<NotificationWidget>
         ),
       );
 
+  ({String label, Widget? icon, IconData fallback, VoidCallback onTrigger})
+      _pinMenuEntry() {
+    final pin = widget.actions.whereType<Pin>().firstOrNull;
+    return (
+      label: widget.isPinned
+          ? (pin?.unpinLabel ?? 'Unpin')
+          : (pin?.label ?? 'Pin'),
+      icon: pin?.icon,
+      fallback:
+          widget.isPinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
+      onTrigger: _togglePin,
+    );
+  }
+
   List<PopupMenuEntry<void>> _buildDefaultContextMenuItems() => [
-        PopupMenuItem<void>(
-          onTap: _togglePin,
-          child: Row(
-            children: [
-              Icon(
-                widget.isPinned
-                    ? Icons.push_pin_outlined
-                    : Icons.push_pin_rounded,
-                size: 18,
-              ),
-              const SizedBox(width: 8),
-              Text(widget.isPinned ? 'Unpin' : 'Pin'),
-            ],
-          ),
-        ),
+        _buildActionMenuItem(_pinMenuEntry()),
         for (final entry in _snoozeMenuEntries()) _buildActionMenuItem(entry),
-        PopupMenuItem<void>(
-          onTap: () {
-            Clipboard.setData(ClipboardData(text: widget.message));
-          },
-          child: const Row(
-            children: [
-              Icon(Icons.copy_rounded, size: 18),
-              SizedBox(width: 8),
-              Text('Copy Message'),
-            ],
+        _buildActionMenuItem(
+          (
+            label: 'Copy Message',
+            icon: null,
+            fallback: Icons.copy_rounded,
+            onTrigger: () {
+              Clipboard.setData(ClipboardData(text: widget.message));
+            },
           ),
         ),
         for (final entry in _cardActionMenuEntries())
           _buildActionMenuItem(entry),
-        PopupMenuItem<void>(
-          onTap: () {
-            dismiss(reason: DismissReason.userTap);
-          },
-          child: const Row(
-            children: [
-              Icon(Icons.close_rounded, size: 18),
-              SizedBox(width: 8),
-              Text('Dismiss'),
-            ],
+        _buildActionMenuItem(
+          (
+            label: 'Dismiss',
+            icon: null,
+            fallback: Icons.close_rounded,
+            onTrigger: () {
+              dismiss(reason: DismissReason.userTap);
+            },
           ),
         ),
       ];
@@ -1527,11 +1524,13 @@ class NotificationWidgetState extends State<NotificationWidget>
   // create a double-transition and an extra active ticker that hangs tests.
   Widget build(final BuildContext context) {
     _hasBuiltOnce = true;
+
     final title = widget.title;
     final message = widget.message;
     final semanticLabel = title != null && title.isNotEmpty
         ? 'Notification: $title, $message'
         : 'Notification: $message';
+    final pinEntry = _pinMenuEntry();
 
     return Semantics(
       container: true,
@@ -1547,9 +1546,7 @@ class NotificationWidgetState extends State<NotificationWidget>
         CustomSemanticsAction(
           label: isExpanded.value ? 'Collapse' : 'Expand',
         ): _toggleExpanded,
-        CustomSemanticsAction(
-          label: widget.isPinned ? 'Unpin' : 'Pin',
-        ): _togglePin,
+        CustomSemanticsAction(label: pinEntry.label): pinEntry.onTrigger,
         for (final entry in _snoozeMenuEntries())
           CustomSemanticsAction(label: entry.label): entry.onTrigger,
         for (final entry in _cardActionMenuEntries())
@@ -1604,7 +1601,8 @@ class NotificationWidgetState extends State<NotificationWidget>
               type: MaterialType.canvas,
               color: theme.backgroundColor.withValues(alpha: theme.opacity),
               child: Listener(
-                onPointerDown: (final _) {
+                onPointerDown: (final event) {
+                  _lastPointerDownKind = event.kind;
                   _setPauseReason(TimerPauseReason.touchHold, true);
                 },
                 onPointerUp: (final _) {
@@ -1652,9 +1650,15 @@ class NotificationWidgetState extends State<NotificationWidget>
                             (_cachedCoordinator?.configuration.a11yOptions
                                     .enableContextMenu ??
                                 true)
-                        ? () => _openContextMenu(
+                        ? () {
+                            if (_lastPointerDownKind ==
+                                PointerDeviceKind.mouse) {
+                              return;
+                            }
+                            _openContextMenu(
                               _lastTapDownPosition ?? _cardGlobalCenter(),
-                            )
+                            );
+                          }
                         : null,
                     onTap: switch (_resolvedTapBehavior) {
                       TapDisabled() =>

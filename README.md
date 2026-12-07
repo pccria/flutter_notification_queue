@@ -36,7 +36,7 @@ FNQ cleanly decouples **what** a message represents from **where** and **how** i
 1. **`AppNotification`**: Pure data payload describing notification content, title, message, priority, dismiss duration, actions, and tap behaviors.
 2. **`NotificationChannel`**: Logical grouping for messages (e.g., `success`, `error`, `chat`). Governs default colors, icons, priorities, auto-dismiss durations, and target queue positions.
 3. **`NotificationQueue`**: Spatial layout container fixed to a `QueuePosition` (e.g., `topRight`, `bottomCenter`). Controls physics, max stack limits, overflow strategies, drag behaviors (`Dismiss`, `Reorder`, `Relocate`, `ReorderAndRelocate`), and grouping decks.
-4. **`NotificationController` & `NotificationScope`**: State management handle and widget-tree dependency injector. Manages lifecycle, contextless or context-aware dispatching, event streams, history logging, and live runtime reconfiguration.
+4. **`NotificationController` & `NotificationScope`**: State management handle and widget-tree dependency injector. Manages lifecycle, contextless or context-aware dispatching, event streams, history logging, and runtime reconfiguration.
 
 ---
 
@@ -405,9 +405,10 @@ final history = controller.getHistory(
 
 ---
 
-### 6. In-Place Runtime Reconfiguration
+### 6. Runtime Configuration Updates
 
-Update queues, channels, and history settings live **without re-instantiating the controller** or clearing active visible cards:
+Update queues, channels, and history settings on the controller without
+re-instantiating it:
 
 ```dart
 controller.reconfigure(
@@ -420,6 +421,13 @@ controller.reconfigure(
   maxHistoryEntries: 50,
 );
 ```
+
+> [!NOTE]
+> In `0.8.x`, `reconfigure(...)` updates configuration for **newly dispatched**
+> notifications and **newly mounted** queues; already-mounted cards and active
+> queues retain the configuration resolved when they mounted until drained.
+> Live convergence across mounted widgets is planned for `v0.9.0` (see
+> [`ADR-001`](doc/adr/001_declarative_scope_and_live_convergence.md)).
 
 ---
 

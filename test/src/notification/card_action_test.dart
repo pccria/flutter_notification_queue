@@ -587,5 +587,162 @@ void main() {
         expect(submittedText, equals('Hello!'));
       },
     );
+
+    testWidgets(
+      'Snooze preset picker focuses first chip directly on open',
+      (final tester) async {
+        Duration? chosenDuration;
+        await tester.pumpWidget(buildHost());
+
+        controller.show(
+          AppNotification(
+            id: 'snooze-first-focus',
+            message: 'Focus first chip',
+            channelName: 'test',
+            permanent: true,
+            actions: [
+              Snooze.presets(
+                const [Duration(minutes: 5), Duration(minutes: 15)],
+                onSnoozed: (final d) => chosenDuration = d,
+              ),
+            ],
+          ),
+        );
+        await pumpEntrance(tester);
+
+        await tester.tap(find.text('Snooze'));
+        await pumpEntrance(tester);
+
+        final firstChipText = tester.element(find.text('5m'));
+        final primaryFocus = FocusManager.instance.primaryFocus;
+        expect(primaryFocus, isNotNull);
+        expect(
+          FocusScope.of(firstChipText).focusedChild,
+          equals(primaryFocus),
+        );
+        expect(
+          find.descendant(
+            of: find
+                .byElementPredicate((final e) => e == primaryFocus!.context),
+            matching: find.text('5m'),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(chosenDuration, equals(const Duration(minutes: 5)));
+      },
+    );
+
+    testWidgets(
+      'shared FocusNode on channel defaultActions avoids attachment assertion',
+      (final tester) async {
+        final sharedFocusNode = FocusNode();
+        addTearDown(sharedFocusNode.dispose);
+
+        final sharedController = NotificationController(
+          channels: {
+            NotificationChannel(
+              name: 'shared_focus',
+              position: QueuePosition.topRight,
+              defaultActions: [
+                Button(
+                  label: 'Shared',
+                  focusNode: sharedFocusNode,
+                  onPressed: () {},
+                ),
+              ],
+            ),
+          },
+          queues: {
+            const NotificationQueue(position: QueuePosition.topRight),
+          },
+        );
+        addTearDown(sharedController.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (final context, final child) => NotificationScope(
+              controller: sharedController,
+              child: child!,
+            ),
+            home: const Scaffold(body: Center(child: Text('Home'))),
+          ),
+        );
+
+        final first = sharedController.show(
+          const AppNotification(
+            id: 'shared-1',
+            message: 'First shared',
+            channelName: 'shared_focus',
+            permanent: true,
+          ),
+        );
+        sharedController.show(
+          const AppNotification(
+            id: 'shared-2',
+            message: 'Second shared',
+            channelName: 'shared_focus',
+            permanent: true,
+          ),
+        );
+        await pumpEntrance(tester);
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Shared'), findsNWidgets(2));
+
+        // Removing the first card releases ownership cleanly on teardown.
+        first.dismiss();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'in-place handle.update preserves open Reply draft and new callback',
+      (final tester) async {
+        String? firstReply;
+        String? updatedReply;
+        await tester.pumpWidget(buildHost());
+
+        final handle = controller.show(
+          AppNotification(
+            id: 'reply-update-preserve',
+            message: 'Initial message',
+            channelName: 'test',
+            permanent: true,
+            actions: [
+              Reply(onSubmitted: (final text) => firstReply = text),
+            ],
+          ),
+        );
+        await pumpEntrance(tester);
+
+        await tester.tap(find.text('Reply'));
+        await pumpEntrance(tester);
+
+        await tester.enterText(find.byType(TextField), 'Draft in progress');
+        await tester.pump();
+
+        // Update message and rebuild actions list with a fresh Reply instance.
+        handle.update(
+          message: 'Updated message',
+          actions: [
+            Reply(onSubmitted: (final text) => updatedReply = text),
+          ],
+        );
+        await tester.pump();
+
+        expect(find.text('Updated message'), findsOneWidget);
+        final field = tester.widget<TextField>(find.byType(TextField));
+        expect(field.controller?.text, equals('Draft in progress'));
+
+        await tester.tap(find.widgetWithIcon(IconButton, Icons.send_rounded));
+        await tester.pumpAndSettle();
+        expect(firstReply, isNull);
+        expect(updatedReply, equals('Draft in progress'));
+      },
+    );
   });
 }

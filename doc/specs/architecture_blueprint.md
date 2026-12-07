@@ -1032,21 +1032,38 @@ The major evolutionary phases across FNQ's history and active exploration:
      including blank-reply send disabling, context-menu & `Semantics` parity,
      and touch long-press context menu access when drag is `Disabled`.
 
-### Action Maturation, L10n & Hardening: v0.8.x (Planned)
-- **Track Reference**: `M-01`–`M-05` in [`doc/roadmap.md`](../roadmap.md).
-- **Planned Refinements**:
+### Action Maturation & Hardening: v0.8.1 (Track 7 Completed)
+- **Track Reference**: `M-01`, `M-03`–`M-06` in
+  [`doc/roadmap.md`](../roadmap.md).
+- **Shipped in `v0.8.1`**:
   1. Mirror custom `Pin(label, unpinLabel, icon)` fields into the built-in
      context menu and `Semantics.customSemanticsActions` (`M-01`), and focus
-     the first `_InlineSnoozePicker` duration chip on open (`M-04`).
-  2. Centralize hardcoded English UI/accessibility strings (`Cancel`, `Pin`,
-     `Snooze`, `Copy Message`, `Dismiss`, `Expand`/`Collapse`, duration
-     suffixes) into a single localization delegate (`M-02`).
-  3. Protect `NotificationAction.focusNode` when actions are shared across
-     multiple active cards via `NotificationChannel.defaultActions`, preserve
-     inline reply/snooze UI across `controller.update(...)` rebuilds (`M-03`),
-     and formalize action cardinality & pointer-kind boundaries (`M-05`).
+     the first `_InlineSnoozePicker` duration chip directly on open (`M-04`).
+  2. Guard `NotificationAction.focusNode` when actions are shared across
+     concurrent cards via `NotificationChannel.defaultActions`, preserve active
+     inline `Reply` drafts / `Snooze` pickers across `controller.update(...)`
+     rebuilds (`M-03`), scope long-press context menu triggers to non-mouse
+     pointers, and document recommended footer/preset cardinalities (`M-05`).
+  3. Estimate RTL text direction dynamically in `QueueA11yAnnouncer` via
+     `Utils.estimateDirectionOfText` and expose default tooltips on
+     `NotificationCardHeader` expand/close buttons (`M-06`).
+  4. Deferred centralized localization (`M-02` / `L-01`) to `v0.9.0` (see
+     [`ADR-002`](../adr/002_flutter_native_localization.md)).
 
-### Native Multi-Window & 1:N Multi-View Coordination: v0.9.x+ (Exploratory)
+### Declarative Configuration, Convergence & `logd` Modernization: v0.9.0
+- **ADR References**:
+  - [`ADR-001`](../adr/001_declarative_scope_and_live_convergence.md): Move
+    configuration (`NotificationConfig`) onto `NotificationScope`, treat
+    `NotificationController` as an optional command/telemetry handle, resolve
+    card intent/provenance late, propagate via scoped `InheritedModel`
+    aspects with closure-safe diffing, and reconcile live queues/timers.
+  - [`ADR-002`](../adr/002_flutter_native_localization.md): Flutter-native
+    `MaterialLocalizations` fallbacks + lean `NotificationLocalizations`.
+  - [`ADR-003`](../adr/003_logging_architecture_and_logd_modernization.md):
+    Decouple global `Logger.configure` / `FlutterError.onError` mutations from
+    `NotificationController` constructors and modernize `logd` integration.
+
+### Native Multi-Window & 1:N Multi-View Coordination: v0.10.x+ (Exploratory)
 - **Architectural Shift**: First-class multi-view orchestration.
 - **Key Deliverables**:
   1. 1:N multi-view coordination inside `NotificationController` (`targetView`,

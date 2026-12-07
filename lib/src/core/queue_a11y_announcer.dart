@@ -25,6 +25,7 @@ final class QueueA11yAnnouncer {
     final message = notification.message;
     final announcement =
         title != null && title.isNotEmpty ? '$title: $message' : message;
+    final textDirection = Utils.estimateDirectionOfText(announcement);
     final assertiveness = priority == NotificationPriority.critical
         ? Assertiveness.assertive
         : Assertiveness.polite;
@@ -36,7 +37,7 @@ final class QueueA11yAnnouncer {
         SemanticsService.sendAnnouncement(
           view,
           announcement,
-          TextDirection.ltr,
+          textDirection,
           assertiveness: assertiveness,
         ),
       );

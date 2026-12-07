@@ -99,7 +99,9 @@ prior to queue instantiation.
   - Asserts uniqueness of queue positions, validates priority boundaries, and
     ensures default channel presence.
   - Exposes immutable snapshots of active queue styles, channel rules, and
-    capacity policies, updating atomically via `reconfigure(...)`.
+    capacity policies, updating configuration via `reconfigure(...)` for
+    subsequent `show(...)` calls and newly mounted queues (`ADR-001` tracks
+    full live convergence for `v0.9.0`).
 
 ### 2.3. Queue Coordination & Triage Plane
 The coordination plane handles dynamic notification routing, priority sorting,
